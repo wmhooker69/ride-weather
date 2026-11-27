@@ -588,6 +588,7 @@ function alertsHTML(r, i) {
 function currentHTML(c) {
   const precip = c.precip > 0 ? `${fmtPrecip(c.precip)}${c.precipType ? ` ${c.precipType}` : ''}` : 'None';
   return `
+    <div class="now">
     <div class="current">
       ${iconHTML(c.icon, c.description)}
       <div>
@@ -602,7 +603,8 @@ function currentHTML(c) {
       <div><dt>Wind</dt><dd><span class="wind-arrow" style="transform: rotate(${(c.windDeg + 180) % 360}deg)" aria-hidden="true">↑</span> ${fmtWind(c.wind)} ${compass(c.windDeg)}</dd></div>
       ${c.gust ? `<div><dt>Gusts</dt><dd>${fmtWind(c.gust)}</dd></div>` : ''}
     </dl>
-    <p class="observed">Updated ${fmtLocalClock(c.time)} local time</p>`;
+    <p class="observed">Updated ${fmtLocalClock(c.time)} local time</p>
+    </div>`;
 }
 
 function warningsHTML(r) {
