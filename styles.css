@@ -45,6 +45,10 @@
   --outline-alpha: .4;                            /* badge & pill outlines */
   --radius: 14px;
   --shadow: 0 1px 2px rgb(var(--rgb-text) / .06), 0 4px 16px rgb(var(--rgb-text) / .06);
+  --shadow-card-hover: 0 4px 8px rgb(var(--rgb-text) / .08), 0 12px 32px rgb(var(--rgb-text) / .12);
+  /* Button hover: an inner layer of the text colour "darkens" the fill (staying inside the
+     palette, and animatable), plus a soft drop shadow */
+  --shadow-button-hover: inset 0 0 0 999px rgb(var(--rgb-text) / .1), 0 2px 8px rgb(var(--rgb-text) / .16);
 }
 
 * { box-sizing: border-box; }
@@ -144,7 +148,6 @@ input.invalid { border-color: var(--danger); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); height: var(--space-6); padding: 0 var(--space-3); }
 .btn.primary:disabled { opacity: .45; cursor: not-allowed; }
 .btn.ghost { background: transparent; color: var(--accent); border-color: var(--border); }
-.btn.ghost:hover:not(:disabled) { background: var(--surface-2); }
 .btn.ghost:disabled { opacity: .45; cursor: not-allowed; }
 .btn.small { height: var(--space-4); padding: 0 var(--space-2); }
 .btn .spinner { display: none; }
@@ -373,4 +376,42 @@ table, .leg ul {
 .current .sub, .stats dt, .observed, .card h3, .note, .inline-error,
 .d-date span, .trip-tag, .d-sky .d-meta, .footnote, .leg .leg-date, .leg .range, .leg h5, .app-footer {
   line-height: var(--lh-caption);
+}
+
+/* ==========================================================================
+   Interaction states
+   ========================================================================== */
+button, a, summary, select, input, .card, .leg {
+  transition: all 0.2s ease;
+}
+
+/* Buttons: darken slightly, lift 1px, soft shadow */
+.btn:hover:not(:disabled),
+.seg button:hover,
+.remove-row:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-button-hover);
+}
+.btn:active:not(:disabled),
+.seg button:active,
+.remove-row:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+/* Links */
+a:hover { color: var(--text); }
+
+/* Cards: lift 4px, larger shadow */
+.card:hover,
+.leg:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-card-hover);
+}
+
+/* Respect "reduce motion": keep the colour and shadow changes, drop the movement */
+@media (prefers-reduced-motion: reduce) {
+  button, a, summary, select, input, .card, .leg { transition-property: color, background-color, border-color, box-shadow; }
+  .btn:hover:not(:disabled), .seg button:hover, .remove-row:hover:not(:disabled),
+  .card:hover, .leg:hover { transform: none; }
 }
