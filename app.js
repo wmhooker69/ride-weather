@@ -639,7 +639,7 @@ function forecastHTML(r) {
         <div class="d-date">
           <strong>${d.date === today ? 'Today' : fmtDay(d.date, { weekday: 'short' })}</strong>
           <span>${fmtDay(d.date, { month: 'short', day: 'numeric' })}</span>
-          ${trip ? `<em class="trip-tag">${isDep ? 'Departure' : 'Trip day'}</em>` : ''}
+          ${trip ? `<em class="trip-tag">${isDep ? 'Depart' : 'Trip'}</em>` : ''}
         </div>
         ${iconHTML(d.icon, d.description)}
         <div class="d-sky">${escapeHtml(d.description)}

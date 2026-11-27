@@ -89,6 +89,7 @@ h1, h2, h3, h4, h5, h6, p, ul, dl, dd, fieldset, legend { margin: 0; padding: 0;
 main {
   max-width: 1240px; margin: 0 auto; padding: var(--space-4) var(--space-3) var(--space-6);
   display: grid; gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);  /* let wide content (the table) scroll instead of stretching the page */
 }
 
 /* ---------- Panels & form ---------- */
@@ -323,14 +324,6 @@ tbody tr:hover { background: var(--surface-2); }
 /* Emoji weather icons (graphics, sized per context above) */
 .wx-icon { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
 
-@media (max-width: 720px) {
-  .dest-row { grid-template-columns: 1fr 1fr; }
-  .dest-row .field.city { grid-column: 1 / -1; }
-  .remove-row { margin-top: 0; grid-column: 1 / -1; width: 100%; font-size: var(--fs-body); font-weight: var(--fw-body); }
-  .remove-row::after { content: " Remove destination"; }
-  .cards { grid-template-columns: 1fr; }
-}
-
 /* ==========================================================================
    Type scale — every piece of text uses exactly one of these four styles.
    Elements the browser styles by default (headings, strong, th, small…)
@@ -414,4 +407,53 @@ a:hover { color: var(--text); }
   button, a, summary, select, input, .card, .leg { transition-property: color, background-color, border-color, box-shadow; }
   .btn:hover:not(:disabled), .seg button:hover, .remove-row:hover:not(:disabled),
   .card:hover, .leg:hover { transform: none; }
+}
+
+/* ==========================================================================
+   Small screens (768px and below)
+   - Multi-column layouts stack into one column
+   - No text smaller than 16px
+   - Buttons and other tap targets at least 44px tall (48px keeps the 8px grid)
+   Forecast rows stay as single rows and the comparison table scrolls sideways,
+   since stacking them would break how they read.
+   ========================================================================== */
+@media (max-width: 768px) {
+  :root {
+    --fs-caption: 16px;      /* captions grow to the 16px minimum, still light weight */
+    --lh-caption: 24px;
+    --control-h: 48px;       /* inputs, selects, buttons, remove button */
+  }
+
+  /* Page structure */
+  .app-header { flex-direction: column; align-items: flex-start; padding: var(--space-4) var(--space-2) 0; }
+  main { padding: var(--space-3) var(--space-2) var(--space-5); gap: var(--space-3); }
+  .departure-field { max-width: none; }
+
+  /* Single-column layouts */
+  .cards, .legs, .stats, .dest-row { grid-template-columns: minmax(0, 1fr); }
+  .form-actions, .status-bar, .submit-wrap { flex-direction: column; align-items: stretch; }
+  .status-actions { flex-direction: column; align-items: stretch; }
+  .form-actions > *, .saved { min-width: 0; }
+  .saved select { flex: 1; width: 100%; min-width: 0; max-width: none; text-overflow: ellipsis; }
+
+  /* Forecast rows stay rows: stack high over low and let the details wrap so
+     16px captions never run into the temperatures */
+  .day { grid-template-columns: 64px 32px minmax(0, 1fr) auto; }
+  .day .wx-icon { font-size: 24px; width: 32px; height: 32px; }
+  .d-meta .nw { white-space: normal; }
+  .d-sky { overflow-wrap: anywhere; }
+  .d-temp .hi, .d-temp .lo { display: block; }
+  .d-temp .lo { margin-left: 0; }
+
+  /* Tap targets: 48px tall */
+  .btn, .btn.small, .btn.primary { height: var(--control-h); justify-content: center; }
+  .seg button { height: var(--control-h); }
+  .remove-row {
+    margin-top: 0; width: 100%;
+    font-size: var(--fs-body); font-weight: var(--fw-body);
+  }
+  .remove-row::after { content: " Remove destination"; }
+  .alert-banner summary { min-height: var(--control-h); align-items: center; }
+  .switch { min-height: var(--control-h); }
+  .switch input { width: 24px; height: 24px; }
 }
