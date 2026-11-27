@@ -133,17 +133,20 @@ const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/* Nothing is kept between visits. Trips, the saved-trips list and unit choices live
+   only in memory for the current visit and reset when the page is left or reloaded. */
+const memory = new Map();
 const storage = {
-  get(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw == null ? fallback : JSON.parse(raw);
-    } catch { return fallback; }
-  },
-  set(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or disabled */ }
-  },
+  get(key, fallback) { return memory.has(key) ? structuredClone(memory.get(key)) : fallback; },
+  set(key, value) { memory.set(key, structuredClone(value)); },
 };
+
+/* Remove anything earlier versions of the app saved in the browser. */
+function clearSavedData() {
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith('tripWeather.')).forEach((k) => localStorage.removeItem(k));
+  } catch { /* storage unavailable */ }
+}
 
 function todayISO() {
   const d = new Date();
@@ -1098,24 +1101,17 @@ function bindEvents() {
 }
 
 function init() {
-  try { localStorage.removeItem('tripWeather.apiKey'); } catch { /* no longer used */ }
-  state.prefs = { ...DEFAULT_PREFS, ...storage.get(CONFIG.storageKeys.prefs, {}) };
-
-  const trip = storage.get(CONFIG.storageKeys.currentTrip, null);
-  fillForm(trip);
+  clearSavedData();
+  state.prefs = { ...DEFAULT_PREFS };
+  fillForm(null);
   bindEvents();
   renderPrefs();
   renderSavedTrips();
-
-  if (trip && validateAndRender()) {
-    state.trip = readTrip();
-    trackTrip();
-  } else if (trip) {
-    $$('[data-error-for]').forEach((el) => state.touched.add(el.dataset.errorFor));
-    validateAndRender();
-  }
 }
 
 if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', init);
+  // Coming back with the browser's Back button can restore the old page from memory;
+  // reload instead so every visit starts over.
+  window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 }
