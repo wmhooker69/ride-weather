@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trip Weather Tracker</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <h1>Trip Weather Tracker</h1>
+      <p>Current conditions, 5-day forecasts and alerts for every stop on your trip.</p>
+    </div>
+    <div class="prefs" aria-label="Display units">
+      <div class="seg" role="group" aria-label="Temperature unit">
+        <button type="button" data-pref="tempUnit" data-value="F">°F</button>
+        <button type="button" data-pref="tempUnit" data-value="C">°C</button>
+      </div>
+      <div class="seg" role="group" aria-label="Wind speed unit">
+        <button type="button" data-pref="windUnit" data-value="mph">mph</button>
+        <button type="button" data-pref="windUnit" data-value="kmh">km/h</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel" aria-labelledby="trip-heading">
+      <h2 id="trip-heading" class="panel-title">Your trip</h2>
+      <form id="trip-form" novalidate>
+        <div class="field departure-field">
+          <label for="departure-city">Departure city</label>
+          <input id="departure-city" type="text" placeholder="e.g. Chicago, IL" autocomplete="off"
+                 aria-describedby="err-departure-city">
+          <small class="error" id="err-departure-city" data-error-for="departure-city"></small>
+        </div>
+
+        <fieldset class="destinations">
+          <legend>Destinations</legend>
+          <div id="destination-rows"></div>
+          <button type="button" id="add-destination" class="btn ghost">+ Add destination</button>
+        </fieldset>
+
+        <div class="form-actions">
+          <div class="saved">
+            <label for="saved-trips" class="sr-only">Saved trips</label>
+            <select id="saved-trips"><option value="">Saved trips…</option></select>
+            <button type="button" id="delete-saved" class="btn ghost small" disabled>Delete</button>
+          </div>
+          <div class="submit-wrap">
+            <small id="form-hint" class="hint" aria-live="polite"></small>
+            <button type="submit" id="track-btn" class="btn primary" disabled>
+              <span class="spinner" aria-hidden="true"></span>
+              <span class="btn-label">Track Weather</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <div id="global-message" class="global-message" role="alert" hidden></div>
+
+    <section id="status-bar" class="status-bar" hidden>
+      <span id="last-updated" aria-live="polite"></span>
+      <div class="status-actions">
+        <label class="switch">
+          <input type="checkbox" id="auto-refresh">
+          <span>Auto-refresh every 30 min</span>
+        </label>
+        <button type="button" id="refresh-btn" class="btn ghost small">
+          <span class="spinner" aria-hidden="true"></span>
+          <span class="btn-label">Refresh now</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="cards" class="cards" aria-live="polite"></section>
+
+    <section id="comparison" class="panel" hidden aria-labelledby="comparison-heading">
+      <h2 id="comparison-heading" class="panel-title">Trip comparison</h2>
+      <div id="comparison-table" class="table-wrap"></div>
+      <h3 class="sub-title">Leg by leg</h3>
+      <div id="legs" class="legs"></div>
+    </section>
+  </main>
+
+  <footer class="app-footer">Weather data by <a href="https://open-meteo.com/">Open-Meteo</a> · Official alerts (US) from the <a href="https://www.weather.gov/">National Weather Service</a></footer>
+  <script src="app.js"></script>
+</body>
+</html>
