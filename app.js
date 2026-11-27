@@ -188,6 +188,9 @@ const fmtKmh = (kmh) => fmtWind(kmh / 3.6);
 const fmtPrecip = (mm) => (mm < 0.05 ? '0 mm' : `${mm < 10 ? mm.toFixed(1) : Math.round(mm)} mm`);
 const compass = (deg) => ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round((deg % 360) / 22.5) % 16];
 const inRanges = (id, ranges) => ranges.some(([a, b]) => id >= a && id <= b);
+/* Unavailable controls stay focusable (aria-disabled, not disabled) so Tab reaches every field. */
+const setUnavailable = (el, off) => el.setAttribute('aria-disabled', String(Boolean(off)));
+const isUnavailable = (el) => el?.getAttribute('aria-disabled') === 'true';
 const iconHTML = (icon, label) => `<span class="wx-icon" role="img" aria-label="${escapeHtml(label)}">${icon}</span>`;
 
 const SKY_SEVERITY = { Thunderstorm: 7, Snow: 6, Rain: 5, Drizzle: 4, Fog: 2, Clouds: 1, Clear: 0 };
@@ -560,7 +563,7 @@ function cardHTML(r, i) {
       <div class="card-error" role="alert">
         <strong>${escapeHtml(copy.title)}</strong>
         <p>${escapeHtml(copy.body)}</p>
-        ${copy.retry ? `<button type="button" class="btn ghost small" data-retry="${i}">Try again</button>` : ''}
+        ${copy.retry ? `<button tabindex="0" type="button" class="btn ghost small" data-retry="${i}">Try again</button>` : ''}
       </div>`;
   } else {
     body = `<div class="card-body">${alertsHTML(r, i)}${currentHTML(c)}${warningsHTML(r)}${forecastHTML(r)}</div>`;
@@ -579,7 +582,7 @@ function alertsHTML(r, i) {
   const tz = r.current.timezone;
   return `<div class="alerts">${a.list.map((al, j) => `
     <details class="alert-banner" data-key="alert-${i}-${j}-${escapeHtml(al.event)}">
-      <summary><span>⚠ ${escapeHtml(al.event)}</span></summary>
+      <summary tabindex="0"><span>⚠ ${escapeHtml(al.event)}</span></summary>
       <div class="alert-body">
         <div class="alert-meta">${al.sender ? `${escapeHtml(al.sender)} · ` : ''}${al.start ? fmtInZone(al.start, tz) : 'Now'} → ${al.end ? fmtInZone(al.end, tz) : 'until further notice'} (local)</div>
         ${al.headline ? `<p><strong>${escapeHtml(al.headline)}</strong></p>` : ''}
@@ -768,7 +771,7 @@ function renderStatus() {
   $('#last-updated').textContent = text;
   $('#auto-refresh').checked = state.prefs.autoRefresh;
   const refreshBtn = $('#refresh-btn');
-  refreshBtn.disabled = state.busy;
+  setUnavailable(refreshBtn, state.busy);
   refreshBtn.classList.toggle('busy', state.busy);
 }
 
@@ -896,7 +899,7 @@ function addDestinationRow(data = {}) {
       <input id="dest-end-${id}" name="end" type="date" aria-describedby="err-dest-end-${id}">
       <small class="error" id="err-dest-end-${id}" data-error-for="dest-end-${id}"></small>
     </div>
-    <button type="button" class="remove-row" aria-label="Remove destination" title="Remove destination">×</button>`;
+    <button tabindex="0" type="button" class="remove-row" aria-label="Remove destination" title="Remove destination">×</button>`;
   $('[name="city"]', row).value = data.city ?? '';
   $('[name="start"]', row).value = data.start ?? prevEnd;
   $('[name="end"]', row).value = data.end ?? '';
@@ -918,7 +921,7 @@ function updateRowLabels() {
   const rows = $$('.dest-row');
   rows.forEach((row, i) => {
     $('.field.city label', row).textContent = `Destination ${i + 1}`;
-    $('.remove-row', row).disabled = rows.length <= 1;
+    setUnavailable($('.remove-row', row), rows.length <= 1);
   });
 }
 
@@ -985,7 +988,7 @@ function validateAndRender() {
     }
   });
   const count = Object.keys(errors).length;
-  $('#track-btn').disabled = count > 0 || state.busy;
+  setUnavailable($('#track-btn'), count > 0 || state.busy);
   $('#form-hint').textContent = count ? `Complete ${count} more field${count === 1 ? '' : 's'} to track weather.` : '';
   return count === 0;
 }
@@ -1009,9 +1012,9 @@ function renderSavedTrips(selectIndex = null) {
   const list = storage.get(CONFIG.storageKeys.savedTrips, []);
   select.innerHTML = `<option value="">${list.length ? 'Saved trips…' : 'No saved trips yet'}</option>`
     + list.map((s, i) => `<option value="${i}">${escapeHtml(tripLabel(s.trip))}</option>`).join('');
-  select.disabled = !list.length;
+  setUnavailable(select, !list.length);
   if (selectIndex != null && list[selectIndex]) select.value = String(selectIndex);
-  $('#delete-saved').disabled = select.value === '';
+  setUnavailable($('#delete-saved'), select.value === '');
 }
 
 function savePrefs() { storage.set(CONFIG.storageKeys.prefs, state.prefs); }
@@ -1050,19 +1053,20 @@ function bindEvents() {
   });
   $('#destination-rows').addEventListener('click', (e) => {
     const btn = e.target.closest('.remove-row');
-    if (btn) removeDestinationRow(btn.closest('.dest-row'));
+    if (btn && !isUnavailable(btn)) removeDestinationRow(btn.closest('.dest-row'));
   });
 
   $('#saved-trips').addEventListener('change', (e) => {
     const list = storage.get(CONFIG.storageKeys.savedTrips, []);
     const item = list[Number(e.target.value)];
-    $('#delete-saved').disabled = e.target.value === '';
+    setUnavailable($('#delete-saved'), e.target.value === '');
     if (!item) return;
     fillForm(item.trip);
     $$('[data-error-for]').forEach((el) => state.touched.add(el.dataset.errorFor));
     validateAndRender();
   });
-  $('#delete-saved').addEventListener('click', () => {
+  $('#delete-saved').addEventListener('click', (e) => {
+    if (isUnavailable(e.currentTarget) || $('#saved-trips').value === '') return;
     const idx = Number($('#saved-trips').value);
     const list = storage.get(CONFIG.storageKeys.savedTrips, []);
     if (Number.isNaN(idx) || !list[idx]) return;
@@ -1085,7 +1089,7 @@ function bindEvents() {
     else scheduleAutoRefresh();
     renderStatus();
   });
-  $('#refresh-btn').addEventListener('click', () => trackTrip());
+  $('#refresh-btn').addEventListener('click', (e) => { if (!isUnavailable(e.currentTarget)) trackTrip(); });
 
   $('#cards').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-retry]');

@@ -107,7 +107,7 @@ input[type="text"], input[type="date"], select {
   border: 1px solid var(--border); border-radius: 10px;
   height: var(--control-h); padding: 0 var(--space-2); width: 100%;
 }
-input:focus-visible, select:focus-visible, button:focus-visible {
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px;
 }
 input.invalid { border-color: var(--danger); }
@@ -129,8 +129,8 @@ input.invalid { border-color: var(--danger); }
   border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
   color: var(--muted); line-height: 1; cursor: pointer;
 }
-.remove-row:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); }
-.remove-row:disabled { opacity: .35; cursor: not-allowed; }
+.remove-row:hover:not(:disabled):not([aria-disabled="true"]) { color: var(--danger); border-color: var(--danger); }
+.remove-row:disabled, .remove-row[aria-disabled="true"] { opacity: .35; cursor: not-allowed; }
 
 .form-actions {
   display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; align-items: center;
@@ -147,9 +147,9 @@ input.invalid { border-color: var(--danger); }
   border-radius: 10px; cursor: pointer; border: 1px solid transparent;
 }
 .btn.primary { background: var(--accent); color: var(--accent-ink); height: var(--space-6); padding: 0 var(--space-3); }
-.btn.primary:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary:disabled, .btn.primary[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .btn.ghost { background: transparent; color: var(--accent); border-color: var(--border); }
-.btn.ghost:disabled { opacity: .45; cursor: not-allowed; }
+.btn.ghost:disabled, .btn.ghost[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .btn.small { height: var(--space-4); padding: 0 var(--space-2); }
 .btn .spinner { display: none; }
 .btn.busy .spinner { display: inline-block; }
@@ -379,15 +379,15 @@ button, a, summary, select, input, .card, .leg {
 }
 
 /* Buttons: darken slightly, lift 1px, soft shadow */
-.btn:hover:not(:disabled),
+.btn:hover:not(:disabled):not([aria-disabled="true"]),
 .seg button:hover,
-.remove-row:hover:not(:disabled) {
+.remove-row:hover:not(:disabled):not([aria-disabled="true"]) {
   transform: translateY(-1px);
   box-shadow: var(--shadow-button-hover);
 }
-.btn:active:not(:disabled),
+.btn:active:not(:disabled):not([aria-disabled="true"]),
 .seg button:active,
-.remove-row:active:not(:disabled) {
+.remove-row:active:not(:disabled):not([aria-disabled="true"]) {
   transform: translateY(0);
   box-shadow: none;
 }
@@ -405,7 +405,7 @@ a:hover { color: var(--text); }
 /* Respect "reduce motion": keep the colour and shadow changes, drop the movement */
 @media (prefers-reduced-motion: reduce) {
   button, a, summary, select, input, .card, .leg { transition-property: color, background-color, border-color, box-shadow; }
-  .btn:hover:not(:disabled), .seg button:hover, .remove-row:hover:not(:disabled),
+  .btn:hover:not(:disabled):not([aria-disabled="true"]), .seg button:hover, .remove-row:hover:not(:disabled):not([aria-disabled="true"]),
   .card:hover, .leg:hover { transform: none; }
 }
 
