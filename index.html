@@ -12,7 +12,7 @@
       <h1>Trip Weather Tracker</h1>
       <p>Current conditions, 5-day forecasts and alerts for every stop on your trip.</p>
     </div>
-    <div class="prefs" aria-label="Display units">
+    <div class="prefs" role="group" aria-label="Display units">
       <div class="seg" role="group" aria-label="Temperature unit">
         <button tabindex="0" type="button" data-pref="tempUnit" data-value="F">°F</button>
         <button tabindex="0" type="button" data-pref="tempUnit" data-value="C">°C</button>
@@ -60,7 +60,7 @@
 
     <div id="global-message" class="global-message" role="alert" hidden></div>
 
-    <section id="status-bar" class="status-bar" hidden>
+    <div id="status-bar" class="status-bar" hidden>
       <span id="last-updated" aria-live="polite"></span>
       <div class="status-actions">
         <label class="switch">
@@ -72,9 +72,12 @@
           <span class="btn-label">Refresh now</span>
         </button>
       </div>
-    </section>
+    </div>
 
-    <section id="cards" class="cards" aria-live="polite"></section>
+    <section aria-labelledby="cards-heading">
+      <h2 id="cards-heading" class="sr-only">Weather by stop</h2>
+      <div id="cards" class="cards" aria-live="polite"></div>
+    </section>
 
     <section id="comparison" class="panel" hidden aria-labelledby="comparison-heading">
       <h2 id="comparison-heading" class="panel-title">Trip comparison</h2>

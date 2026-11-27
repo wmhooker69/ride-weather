@@ -163,6 +163,8 @@ function daysInclusive(start, end) {
   return Math.round((parseISODate(end) - parseISODate(start)) / 86400000) + 1;
 }
 /* Open-Meteo returns local times like "2026-11-27T14:15" for the city's own time zone. */
+const timeTag = (iso, text) => (iso ? `<time datetime="${escapeHtml(iso)}">${text}</time>` : text);
+
 function fmtLocalClock(localIso) {
   return new Date(`${localIso}:00Z`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
 }
@@ -541,14 +543,14 @@ function cardHTML(r, i) {
   const title = c ? c.name : e.query;
   const n = daysInclusive(e.start, e.end);
   const dates = isDep
-    ? `Leaving ${fmtDay(e.start)}`
-    : `${fmtDay(e.start)} – ${fmtDay(e.end)} · ${n} day${n === 1 ? '' : 's'}`;
+    ? `Leaving ${timeTag(e.start, fmtDay(e.start))}`
+    : `${timeTag(e.start, fmtDay(e.start))} – ${timeTag(e.end, fmtDay(e.end))} · ${n} day${n === 1 ? '' : 's'}`;
 
   const head = `
     <header class="card-head">
       <div>
         <span class="role-badge ${e.role}">${isDep ? 'Departure' : 'Destination'}</span>${isDep ? '' : `<span class="stop">Stop ${i}</span>`}
-        <h2>${escapeHtml(title)}</h2>
+        <h3>${escapeHtml(title)}</h3>
         <p class="dates">${dates}</p>
       </div>
       ${r.loading ? '<span class="spinner" role="status" aria-label="Updating"></span>' : ''}
@@ -584,7 +586,7 @@ function alertsHTML(r, i) {
     <details class="alert-banner" data-key="alert-${i}-${j}-${escapeHtml(al.event)}">
       <summary tabindex="0"><span>⚠ ${escapeHtml(al.event)}</span></summary>
       <div class="alert-body">
-        <div class="alert-meta">${al.sender ? `${escapeHtml(al.sender)} · ` : ''}${al.start ? fmtInZone(al.start, tz) : 'Now'} → ${al.end ? fmtInZone(al.end, tz) : 'until further notice'} (local)</div>
+        <div class="alert-meta">${al.sender ? `${escapeHtml(al.sender)} · ` : ''}${al.start ? timeTag(al.start, fmtInZone(al.start, tz)) : 'Now'} → ${al.end ? timeTag(al.end, fmtInZone(al.end, tz)) : 'until further notice'} (local)</div>
         ${al.headline ? `<p><strong>${escapeHtml(al.headline)}</strong></p>` : ''}
         <p>${escapeHtml(al.description.trim())}</p>
       </div>
@@ -598,9 +600,9 @@ function currentHTML(c) {
     <div class="current">
       ${iconHTML(c.icon, c.description)}
       <div>
-        <div class="temp">${fmtTemp(c.temp)}</div>
-        <div class="sky">${escapeHtml(c.description)}</div>
-        <div class="sub">Feels like ${fmtTemp(c.feelsLike)} · H ${fmtTemp(c.high)} / L ${fmtTemp(c.low)}</div>
+        <p class="temp">${fmtTemp(c.temp)}</p>
+        <p class="sky">${escapeHtml(c.description)}</p>
+        <p class="sub">Feels like ${fmtTemp(c.feelsLike)} · H ${fmtTemp(c.high)} / L ${fmtTemp(c.low)}</p>
       </div>
     </div>
     <dl class="stats">
@@ -609,7 +611,7 @@ function currentHTML(c) {
       <div><dt>Wind</dt><dd><span class="wind-arrow" style="transform: rotate(${(c.windDeg + 180) % 360}deg)" aria-hidden="true">↑</span> ${fmtWind(c.wind)} ${compass(c.windDeg)}</dd></div>
       ${c.gust ? `<div><dt>Gusts</dt><dd>${fmtWind(c.gust)}</dd></div>` : ''}
     </dl>
-    <p class="observed">Updated ${fmtLocalClock(c.time)} local time</p>
+    <p class="observed">Updated ${timeTag(c.time, fmtLocalClock(c.time))} local time</p>
     </div>`;
 }
 
@@ -626,9 +628,9 @@ function warningsHTML(r) {
   }
   const list = warnings.length
     ? `<ul class="warning-list">${warnings.map((w) => `
-        <li class="warning ${w.level}"><strong>${escapeHtml(w.title)}</strong><span class="level">${w.level}</span><br>${escapeHtml(w.detail)} <span class="note">(${escapeHtml(w.when)})</span></li>`).join('')}</ul>`
+        <li class="warning ${w.level}"><strong>${escapeHtml(w.title)}</strong><span class="level">${w.level}</span><span class="detail">${escapeHtml(w.detail)} <span class="note">(${escapeHtml(w.when)})</span></span></li>`).join('')}</ul>`
     : `<p class="ok-line">✓ No weather concerns for your ${isDep ? 'departure day' : 'stay'}.</p>`;
-  return `<section><h3>Travel warnings</h3>${list}${notes.map((t) => `<p class="note">${escapeHtml(t)}</p>`).join('')}</section>`;
+  return `<section><h4>Travel warnings</h4>${list}${notes.map((t) => `<p class="note">${escapeHtml(t)}</p>`).join('')}</section>`;
 }
 
 function forecastHTML(r) {
@@ -641,17 +643,17 @@ function forecastHTML(r) {
       <li class="day${trip ? ' in-trip' : ''}">
         <div class="d-date">
           <strong>${d.date === today ? 'Today' : fmtDay(d.date, { weekday: 'short' })}</strong>
-          <span>${fmtDay(d.date, { month: 'short', day: 'numeric' })}</span>
-          ${trip ? `<em class="trip-tag">${isDep ? 'Depart' : 'Trip'}</em>` : ''}
+          <span>${timeTag(d.date, fmtDay(d.date, { month: 'short', day: 'numeric' }))}</span>
+          ${trip ? `<span class="trip-tag">${isDep ? 'Depart' : 'Trip'}</span>` : ''}
         </div>
         ${iconHTML(d.icon, d.description)}
         <div class="d-sky">${escapeHtml(d.description)}
-          <span class="d-meta"><span class="nw">💧 ${fmtPrecip(d.precip)}${pop}</span> <span class="nw">💨 ${fmtWind(d.maxWind)}</span></span>
+          <span class="d-meta"><span class="nw"><span aria-hidden="true">💧</span><span class="sr-only">Precipitation</span> ${fmtPrecip(d.precip)}${pop}</span> <span class="nw"><span aria-hidden="true">💨</span><span class="sr-only">Max wind</span> ${fmtWind(d.maxWind)}</span></span>
         </div>
         <div class="d-temp"><span class="hi">${fmtTempShort(d.high)}</span><span class="lo">${fmtTempShort(d.low)}</span></div>
       </li>`;
   }).join('');
-  return `<section><h3>${CONFIG.displayDays}-day forecast</h3><ul class="forecast-list">${rows}</ul></section>`;
+  return `<section><h4>${CONFIG.displayDays}-day forecast</h4><ul class="forecast-list">${rows}</ul></section>`;
 }
 
 /* ==========================================================================
@@ -667,9 +669,10 @@ function renderComparison() {
     const e = r.entry;
     const isDep = e.role === 'departure';
     const name = r.current ? r.current.name : e.query;
-    const dates = isDep ? fmtDay(e.start, { month: 'short', day: 'numeric' })
-      : `${fmtDay(e.start, { month: 'short', day: 'numeric' })} – ${fmtDay(e.end, { month: 'short', day: 'numeric' })}`;
-    const cityCell = `<td class="cell-city"><strong>${escapeHtml(name)}</strong><span class="role-badge ${e.role}">${isDep ? 'Departure' : `Stop ${i}`}</span></td>`;
+    const md = { month: 'short', day: 'numeric' };
+    const dates = isDep ? timeTag(e.start, fmtDay(e.start, md))
+      : `${timeTag(e.start, fmtDay(e.start, md))} – ${timeTag(e.end, fmtDay(e.end, md))}`;
+    const cityCell = `<th scope="row" class="cell-city"><strong>${escapeHtml(name)}</strong><span class="role-badge ${e.role}">${isDep ? 'Departure' : `Stop ${i}`}</span></th>`;
 
     if (!r.current) {
       const msg = r.loading ? 'Loading…' : errorCopy(r.error, e.query).title;
@@ -702,10 +705,11 @@ function renderComparison() {
 
   $('#comparison-table').innerHTML = `
     <table>
+      <caption class="sr-only">Weather at each stop on your trip</caption>
       <thead><tr>
-        <th>City</th><th>Dates</th><th class="num">Now</th><th class="num">Trip high / low</th>
-        <th>Conditions</th><th class="num">Precip</th><th class="num">Max wind</th>
-        <th class="num">Alerts</th><th class="num">Warnings</th>
+        <th scope="col">City</th><th scope="col">Dates</th><th scope="col" class="num">Now</th><th scope="col" class="num">Trip high / low</th>
+        <th scope="col">Conditions</th><th scope="col" class="num">Precip</th><th scope="col" class="num">Max wind</th>
+        <th scope="col" class="num">Alerts</th><th scope="col" class="num">Warnings</th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>
@@ -724,7 +728,7 @@ function legsHTML() {
     const fromName = from.current?.shortName || from.entry.query;
     const toName = to.current?.shortName || to.entry.query;
     const header = `<h4>Leg ${i} · ${escapeHtml(fromName)} → ${escapeHtml(toName)}</h4>
-      <p class="leg-date">Travel day ${fmtDay(to.entry.start)}</p>`;
+      <p class="leg-date">Travel day ${timeTag(to.entry.start, fmtDay(to.entry.start))}</p>`;
 
     if (!from.current || !to.current) {
       const msg = (from.loading || to.loading) ? 'Waiting for weather data…' : `Weather unavailable for ${escapeHtml(!from.current ? fromName : toName)}, so this leg can't be compared.`;
@@ -883,9 +887,11 @@ function addDestinationRow(data = {}) {
 
   const row = document.createElement('div');
   row.className = 'dest-row';
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-labelledby', `dest-label-${id}`);
   row.innerHTML = `
     <div class="field city">
-      <label for="dest-city-${id}">Destination</label>
+      <label id="dest-label-${id}" for="dest-city-${id}">Destination</label>
       <input id="dest-city-${id}" name="city" type="text" placeholder="e.g. Paris, FR" autocomplete="off" aria-describedby="err-dest-city-${id}">
       <small class="error" id="err-dest-city-${id}" data-error-for="dest-city-${id}"></small>
     </div>

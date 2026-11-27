@@ -189,7 +189,7 @@ input.invalid { border-color: var(--danger); }
 .card.is-loading .card-body { opacity: .55; transition: opacity .2s; }
 
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-2); }
-.card-head h2 { margin-top: var(--space-1); }
+.card-head h3 { margin-top: var(--space-1); }
 .role-badge {
   display: inline-block; letter-spacing: .06em; text-transform: uppercase;
   line-height: var(--space-3); padding: 0 var(--space-1); border-radius: 999px;
@@ -241,7 +241,7 @@ input.invalid { border-color: var(--danger); }
 .observed { color: var(--muted); }
 
 /* Section headings in cards */
-.card h3 { margin-bottom: var(--space-1); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.card h4 { margin-bottom: var(--space-1); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .note { color: var(--muted); margin-top: var(--space-1); }
 .ok-line { color: var(--ok); }
 .inline-error {
@@ -256,6 +256,7 @@ input.invalid { border-color: var(--danger); }
   background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--text);
 }
 .warning strong { color: var(--text); }
+.warning .detail { display: block; }
 .warning.severe { background: var(--bg); border-color: var(--danger); border-left: 4px solid var(--danger); }
 .warning.severe strong, .warning.severe .level { color: var(--danger); opacity: 1; }
 .level { letter-spacing: .06em; text-transform: uppercase; margin-left: var(--space-1); opacity: .8; }
@@ -341,11 +342,11 @@ h1, h2, h3, h4, h5, h6, strong, b, th, small, legend, summary, button, input, se
 
 /* Headings — 20px semibold */
 .panel-title, .sub-title, .destinations legend,
-.card-head h2, .leg h4, .leg-temps .t,
+.card-head h3, .leg h4, .leg-temps .t,
 .alert-banner summary, .remove-row {
   font-size: var(--fs-heading); font-weight: var(--fw-heading);
 }
-.panel-title, .sub-title, .destinations legend, .card-head h2, .leg h4, .leg-temps .t, .alert-banner summary {
+.panel-title, .sub-title, .destinations legend, .card-head h3, .leg h4, .leg-temps .t, .alert-banner summary {
   line-height: var(--lh-heading);
 }
 
@@ -360,13 +361,13 @@ table, .leg ul {
 /* Caption — 13px light */
 .brand p, .hint, .error, .status-bar, .role-badge, .stop, .card-head .dates,
 .alert-banner summary::after, .alert-banner .alert-meta, .badge,
-.current .sub, .stats dt, .observed, .card h3, .note, .inline-error, .level,
+.current .sub, .stats dt, .observed, .card h4, .note, .inline-error, .level,
 .d-date span, .trip-tag, .d-sky .d-meta, .d-temp .lo, th, .pill, .footnote,
 .leg .leg-date, .leg .range, .leg h5, .delta, .app-footer {
   font-size: var(--fs-caption); font-weight: var(--fw-caption);
 }
 .brand p, .hint, .error, .card-head .dates, .alert-banner .alert-meta,
-.current .sub, .stats dt, .observed, .card h3, .note, .inline-error,
+.current .sub, .stats dt, .observed, .card h4, .note, .inline-error,
 .d-date span, .trip-tag, .d-sky .d-meta, .footnote, .leg .leg-date, .leg .range, .leg h5, .app-footer {
   line-height: var(--lh-caption);
 }
@@ -457,3 +458,6 @@ a:hover { color: var(--text); }
   .switch { min-height: var(--control-h); }
   .switch input { width: 24px; height: 24px; }
 }
+
+/* Row headers in the comparison table look like ordinary cells. */
+tbody th[scope="row"] { font: inherit; color: inherit; text-transform: none; letter-spacing: normal; }
