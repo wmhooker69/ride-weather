@@ -14,6 +14,13 @@ const CONFIG = Object.freeze({
   geocodeUrl: 'https://geocoding-api.open-meteo.com/v1/search',
   forecastUrl: 'https://api.open-meteo.com/v1/forecast',
   alertsUrl: 'https://api.weather.gov/alerts/active',
+  routeUrl: 'https://router.project-osrm.org/route/v1/driving',   // free OSRM demo server, no key
+  route: {
+    sampleEveryKm: 80,         // one weather point roughly every 80 km of road
+    maxSamples: 24,            // per leg, so long drives stay one forecast request
+    maxSnapKm: 25,             // farther than this from a road = no driving route
+    defaultDepartTime: '09:00',
+  },
   displayDays: 5,      // days shown in each card's forecast
   fetchDays: 16,       // days fetched, so trip stats can cover dates beyond the 5-day view
   autoRefreshMs: 30 * 60 * 1000,
@@ -43,6 +50,16 @@ const WARNING_THRESHOLDS = {
   },
 };
 
+/* Driving-hazard thresholds for one forecast hour along the route (metric). */
+const ROUTE_THRESHOLDS = {
+  wind:        { warning: 40,  severe: 62 },    // sustained wind, km/h
+  gust:        { warning: 65,  severe: 90 },    // gusts, km/h
+  precipMm:    { warning: 4,   severe: 8 },     // rain per hour, mm (heavy ≈ 4+)
+  snowCm:      { warning: 0.5, severe: 2 },     // snowfall per hour, cm
+  visibilityM: { warning: 1000, severe: 200 },  // at or below, metres
+  iceC: 1,                                      // precipitation at or below this temp → icy roads
+};
+
 /* Packing-suggestion thresholds (metric). */
 const PACKING_RULES = {
   hotHighC: 28,
@@ -68,6 +85,7 @@ const state = {
   nextRefreshAt: null,
   refreshTimer: null,
   touched: new Set(),
+  route: null,         // { legs: [...] } — driving route + weather along it
 };
 
 /* ==========================================================================
@@ -800,6 +818,7 @@ function renderPrefs() {
 function renderAll() {
   renderCards();
   renderComparison();
+  renderRoute();
   renderStatus();
   renderGlobalMessage();
 }
@@ -837,6 +856,7 @@ async function trackTrip() {
   state.results = entries.map((entry, i) => (sameShape
     ? { ...state.results[i], entry, loading: true }
     : { entry, status: 'loading', loading: true }));
+  if (!sameShape) state.route = null;   // a different trip: drop the old route
   setBusy(true);
   renderAll();
 
@@ -851,6 +871,7 @@ async function trackTrip() {
   setBusy(false);
   scheduleAutoRefresh();
   renderAll();
+  trackRoute(gen);
 }
 
 async function retryCity(i) {
@@ -863,6 +884,7 @@ async function retryCity(i) {
   if (gen !== state.generation) return;
   state.results[i] = res;
   renderAll();
+  if (res.place) trackRoute(gen);
 }
 
 function scheduleAutoRefresh() {
@@ -1026,6 +1048,445 @@ function renderSavedTrips(selectIndex = null) {
 function savePrefs() { storage.set(CONFIG.storageKeys.prefs, state.prefs); }
 
 /* ==========================================================================
+   Weather along the route
+   Each leg (stop → next stop) gets a driving route from OSRM, sampled every
+   ~80 km. Every sample point gets the hourly forecast for the hour you'd
+   reach it, assuming you leave at the chosen time on the travel day.
+   ========================================================================== */
+const routeCache = new Map();   // "lon,lat;lon,lat" → route (routes don't change, weather does)
+let routeMap = null;            // Leaflet map, created the first time it's shown
+let routeLayer = null;
+let routeFitKey = '';
+
+const toRad = (d) => (d * Math.PI) / 180;
+function haversineKm([lon1, lat1], [lon2, lat2]) {
+  const a = Math.sin(toRad(lat2 - lat1) / 2) ** 2
+    + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(toRad(lon2 - lon1) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(a));
+}
+
+/* Offset (ms) of an IANA time zone from UTC at a given instant. */
+function zoneOffsetMs(utcMs, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(new Date(utcMs));
+  const p = Object.fromEntries(parts.map((x) => [x.type, Number(x.value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - utcMs;
+}
+
+/* "2026-11-28" + "09:00" in America/Chicago → UTC milliseconds. */
+function zonedToUtc(dateISO, hhmm, timeZone) {
+  const [y, m, d] = dateISO.split('-').map(Number);
+  const [h, mi] = hhmm.split(':').map(Number);
+  const wall = Date.UTC(y, m - 1, d, h, mi);
+  try {
+    const first = wall - zoneOffsetMs(wall, timeZone);
+    return wall - zoneOffsetMs(first, timeZone);
+  } catch {
+    return new Date(y, m - 1, d, h, mi).getTime();   // unknown zone: use this device's
+  }
+}
+
+const addDaysISO = (iso, n) => {
+  const d = parseISODate(iso);
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/* Clock time at a point, using that point's UTC offset from the forecast. */
+function fmtClockAt(utcMs, offsetSec, withDay = false) {
+  return new Date(utcMs + offsetSec * 1000).toLocaleString(undefined, {
+    timeZone: 'UTC', hour: 'numeric', minute: '2-digit', ...(withDay ? { weekday: 'short' } : {}),
+  });
+}
+const isoAt = (utcMs) => new Date(utcMs).toISOString();
+/* Short zone name such as "CST" (falls back to "GMT-6" where the browser has no abbreviation). */
+function zoneName(utcMs, timeZone) {
+  if (!timeZone) return '';
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' })
+      .formatToParts(new Date(utcMs)).find((x) => x.type === 'timeZoneName')?.value || '';
+  } catch { return ''; }
+}
+
+const fmtDistance = (km) => (state.prefs.windUnit === 'mph'
+  ? `${Math.round(km * 0.621371).toLocaleString()} mi`
+  : `${Math.round(km).toLocaleString()} km`);
+function fmtDuration(sec) {
+  const mins = Math.round(sec / 60);
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+}
+
+function roadName(step) {
+  const ref = (step?.ref || '').split(';')[0].trim();
+  if (ref) return ref.replace(/^([A-Z]+) (\d)/, '$1-$2');   // "I 90" → "I-90"
+  return step?.name || 'local roads';
+}
+
+/* Fetch a driving route between two places (cached). Never throws. */
+async function fetchRoute(a, b) {
+  const coords = `${a.longitude.toFixed(5)},${a.latitude.toFixed(5)};${b.longitude.toFixed(5)},${b.latitude.toFixed(5)}`;
+  if (routeCache.has(coords)) return routeCache.get(coords);
+  let route;
+  try {
+    const data = await getJSON(`${CONFIG.routeUrl}/${coords}?overview=simplified&geometries=geojson&steps=true`);
+    const r = data.routes?.[0];
+    // OSRM snaps each end to the nearest road anywhere, even across an ocean;
+    // a far-off snap means there's no real driving route.
+    const snappedFar = (data.waypoints || []).some((w) => w.distance > CONFIG.route.maxSnapKm * 1000);
+    if (data.code !== 'Ok' || !r || snappedFar) route = { status: 'noRoute' };
+    else route = { status: 'ok', ...sampleRoute(r) };
+  } catch (err) {
+    const e = asApiError(err);
+    // OSRM answers 400 with code "NoRoute" when the two places aren't connected by road.
+    route = e.status === 400 ? { status: 'noRoute' } : { status: 'error', error: e };
+  }
+  if (route.status !== 'error') routeCache.set(coords, route);
+  return route;
+}
+
+/* Turn an OSRM route into evenly spaced sample points with time offsets and road names. */
+function sampleRoute(r) {
+  const coords = r.geometry.coordinates;
+  const cum = [0];
+  for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + haversineKm(coords[i - 1], coords[i]));
+  const lineKm = cum[cum.length - 1] || 1;
+  const totalKm = r.distance / 1000;
+
+  // Where each step (maneuver) starts and ends, in km along the route.
+  const steps = [];
+  let at = 0;
+  r.legs[0].steps.forEach((s) => { steps.push({ from: at, to: at + s.distance / 1000, s }); at += s.distance / 1000; });
+  // Name the road you're on: skip the very short connector steps.
+  const roadAt = (km) => {
+    const hit = steps.find((x) => km >= x.from && km <= x.to) || steps[steps.length - 1];
+    if (hit && hit.to - hit.from < 1) {
+      const longer = steps.filter((x) => x.to - x.from >= 1)
+        .sort((p, q) => Math.abs((p.from + p.to) / 2 - km) - Math.abs((q.from + q.to) / 2 - km))[0];
+      return roadName(longer?.s || hit.s);
+    }
+    return roadName(hit?.s);
+  };
+
+  const n = Math.min(CONFIG.route.maxSamples, Math.max(1, Math.round(totalKm / CONFIG.route.sampleEveryKm)));
+  const points = [];
+  for (let k = 0; k <= n; k++) {
+    const frac = k / n;
+    const target = frac * lineKm;
+    let i = cum.findIndex((c) => c >= target);
+    if (i <= 0) i = 1;
+    const seg = cum[i] - cum[i - 1] || 1;
+    const t = Math.min(1, Math.max(0, (target - cum[i - 1]) / seg));
+    const [lon1, lat1] = coords[i - 1];
+    const [lon2, lat2] = coords[Math.min(i, coords.length - 1)];
+    points.push({
+      lon: lon1 + (lon2 - lon1) * t,
+      lat: lat1 + (lat2 - lat1) * t,
+      km: frac * totalKm,
+      offsetSec: frac * r.duration,       // OSRM gives total time; spread it by distance
+      road: k === 0 ? 'Start' : k === n ? 'Arrive' : roadAt(frac * totalKm),
+    });
+  }
+  return { line: coords.map(([lon, lat]) => [lat, lon]), distanceKm: totalKm, durationSec: r.duration, points };
+}
+
+/* Hourly forecast for every sample point on a leg, in one request. */
+async function fetchRouteWeather(points, startDate, endDate) {
+  const url = new URL(CONFIG.forecastUrl);
+  url.search = new URLSearchParams({
+    latitude: points.map((p) => p.lat.toFixed(4)).join(','),
+    longitude: points.map((p) => p.lon.toFixed(4)).join(','),
+    timezone: 'auto',
+    timeformat: 'unixtime',
+    wind_speed_unit: 'ms',
+    start_date: startDate,
+    end_date: endDate,
+    hourly: ['temperature_2m', 'precipitation', 'precipitation_probability', 'snowfall', 'weather_code',
+      'wind_speed_10m', 'wind_gusts_10m', 'visibility', 'is_day'].join(','),
+  });
+  const data = await getJSON(url);
+  return Array.isArray(data) ? data : [data];
+}
+
+/* The forecast hour closest to when you'd reach the point. */
+function hourAt(loc, etaMs) {
+  const h = loc?.hourly;
+  if (!h?.time?.length) return null;
+  const i = Math.round((etaMs / 1000 - h.time[0]) / 3600);
+  if (i < 0 || i >= h.time.length) return null;
+  const code = h.weather_code[i];
+  if (code == null) return null;
+  const cond = describeCode(code, h.is_day[i] !== 0);
+  return {
+    temp: h.temperature_2m[i],
+    precip: h.precipitation[i] ?? 0,
+    pop: h.precipitation_probability?.[i] ?? null,
+    snow: h.snowfall?.[i] ?? 0,
+    wind: h.wind_speed_10m[i] ?? 0,
+    gust: h.wind_gusts_10m?.[i] ?? null,
+    visibility: h.visibility?.[i] ?? null,
+    code,
+    description: cond.description,
+    icon: cond.icon,
+  };
+}
+
+/* Driving hazards for one forecast hour, most serious first. */
+function routeHazards(w) {
+  if (!w) return [];
+  const T = ROUTE_THRESHOLDS;
+  const S = WARNING_THRESHOLDS.severeSky;
+  const out = [];
+  const add = (level, text) => { if (level) out.push({ level, text }); };
+  add(inRanges(w.code, S.severe) ? 'severe' : inRanges(w.code, S.warning) ? 'warning' : null, w.description);
+  add(levelFor(msToKmh(w.wind), T.wind), `Wind ${fmtWind(w.wind)}`);
+  if (w.gust != null) add(levelFor(msToKmh(w.gust), T.gust), `Gusts ${fmtWind(w.gust)}`);
+  add(levelFor(w.snow, T.snowCm), `Snow ${w.snow.toFixed(1)} cm/h`);
+  if (!w.snow) add(levelFor(w.precip, T.precipMm), `Rain ${fmtPrecip(w.precip)}/h`);
+  if (w.temp <= T.iceC && w.precip > 0 && !out.length) add('warning', 'Icy roads possible');
+  if (w.visibility != null) {
+    add(levelFor(w.visibility, T.visibilityM, true),
+      `Visibility ${state.prefs.windUnit === 'mph' ? `${(w.visibility / 1609).toFixed(1)} mi` : `${(w.visibility / 1000).toFixed(1)} km`}`);
+  }
+  return out.sort((a, b) => (a.level === 'severe' ? -1 : 0) - (b.level === 'severe' ? -1 : 0));
+}
+const worstLevel = (hazards) => (hazards.some((h) => h.level === 'severe') ? 'severe' : hazards.length ? 'warning' : 'ok');
+
+/* Route + weather for every leg. Runs after the cities load, and again when the leave time changes. */
+async function trackRoute(gen = state.generation) {
+  const rs = state.results;
+  if (rs.length < 2) { state.route = null; renderRoute(); return; }
+  const departTime = $('#depart-time').value || CONFIG.route.defaultDepartTime;
+
+  state.route = {
+    legs: rs.slice(1).map((to, j) => ({
+      index: j + 1,
+      fromName: rs[j].current?.shortName || rs[j].entry.query,
+      toName: to.current?.shortName || to.entry.query,
+      travelDate: to.entry.start,
+      status: 'loading',
+    })),
+  };
+  renderRoute();
+
+  // Routes one at a time (the free OSRM server asks for gentle use); weather per leg as each route arrives.
+  for (let j = 0; j < state.route.legs.length; j++) {
+    const from = rs[j];
+    const to = rs[j + 1];
+    const leg = state.route.legs[j];
+    if (!from.place || !to.place || !from.current) {
+      Object.assign(leg, { status: 'missing' });
+      renderRoute();
+      continue;
+    }
+    const route = await fetchRoute(from.place, to.place);
+    if (gen !== state.generation) return;
+    if (route.status !== 'ok') {
+      Object.assign(leg, { status: route.status, error: route.error, ends: [from.place, to.place] });
+      renderRoute();
+      continue;
+    }
+
+    const today = todayISO();
+    let departUtc = zonedToUtc(leg.travelDate, departTime, from.current.timezone);
+    const leavingNow = departUtc < Date.now();
+    if (leavingNow) departUtc = Date.now();
+    const lastDate = addDaysISO(today, CONFIG.fetchDays - 1);
+    const startDate = leg.travelDate < today ? today : leg.travelDate;
+    const endWanted = addDaysISO(startDate, Math.ceil((route.durationSec + 12 * 3600) / 86400));
+    const endDate = endWanted > lastDate ? lastDate : endWanted;
+    Object.assign(leg, { status: 'ok', route, departUtc, leavingNow, departTime });
+    // Until the forecast says otherwise, show times in the departure city's zone.
+    let homeOffset = 0;
+    try { homeOffset = zoneOffsetMs(departUtc, from.current.timezone) / 1000; } catch { /* unknown zone */ }
+    const noWeather = () => route.points.map((p) => ({ ...p, etaUtc: departUtc + p.offsetSec * 1000, wx: null, utcOffset: homeOffset }));
+
+    if (startDate > lastDate) {
+      leg.points = noWeather();
+      leg.weather = 'beyond';
+      renderRoute();
+      continue;
+    }
+    try {
+      const locs = await fetchRouteWeather(route.points, startDate, endDate);
+      if (gen !== state.generation) return;
+      leg.points = route.points.map((p, i) => {
+        const etaUtc = departUtc + p.offsetSec * 1000;
+        return { ...p, etaUtc, utcOffset: locs[i]?.utc_offset_seconds ?? homeOffset, tzAbbr: zoneName(etaUtc, locs[i]?.timezone) || locs[i]?.timezone_abbreviation || '', wx: hourAt(locs[i], etaUtc) };
+      });
+      leg.weather = leg.points.every((p) => p.wx) ? 'ok' : 'partial';
+    } catch (err) {
+      if (gen !== state.generation) return;
+      leg.points = noWeather();
+      leg.weather = 'error';
+      leg.error = asApiError(err);
+    }
+    renderRoute();
+  }
+}
+
+/* ---------- Rendering: route list ---------- */
+function renderRoute() {
+  const section = $('#route');
+  const route = state.route;
+  if (!route?.legs.length) { section.hidden = true; return; }
+  const wasHidden = section.hidden;
+  section.hidden = false;
+  $('#route-legs').innerHTML = route.legs.map(routeLegHTML).join('');
+  renderRouteMap(wasHidden);
+}
+
+function routeLegHTML(leg) {
+  const title = `<h3>Leg ${leg.index} · ${escapeHtml(leg.fromName)} → ${escapeHtml(leg.toName)}</h3>`;
+  const wrap = (body, extra = '') => `<article class="leg route-leg">${title}${extra}${body}</article>`;
+  const travelDay = `<p class="route-summary">Travel day ${timeTag(leg.travelDate, fmtDay(leg.travelDate))}</p>`;
+
+  switch (leg.status) {
+    case 'loading': return wrap('<p class="note"><span class="spinner" aria-hidden="true"></span> Finding the driving route…</p>', travelDay);
+    case 'missing': return wrap(`<p class="note">Weather for one of these cities didn't load, so this leg can't be mapped. Try that city again above.</p>`, travelDay);
+    case 'noRoute': return wrap(`<p class="note">There's no driving route between ${escapeHtml(leg.fromName)} and ${escapeHtml(leg.toName)} (for example, it crosses an ocean). The map shows a straight dashed line instead.</p>`, travelDay);
+    case 'error': return wrap(`<p class="note">${leg.error?.kind === 'rateLimit'
+      ? 'The route service is busy. Refresh in a minute to try again.'
+      : leg.error?.kind === 'network' ? "The driving route couldn't load. Check your connection and refresh."
+        : 'The route service is temporarily unavailable. Refresh to try again.'}</p>`, travelDay);
+    default: break;
+  }
+
+  const { route, points = [] } = leg;
+  const startOff = points[0]?.utcOffset ?? 0;
+  const endOff = points[points.length - 1]?.utcOffset ?? 0;
+  const depart = timeTag(isoAt(leg.departUtc), fmtClockAt(leg.departUtc, startOff, true));
+  const arriveUtc = leg.departUtc + route.durationSec * 1000;
+  const arrive = timeTag(isoAt(arriveUtc), fmtClockAt(arriveUtc, endOff, true));
+  const hazards = points.map((p) => routeHazards(p.wx));
+  const flagged = hazards.filter((h) => h.length).length;
+  const level = worstLevel(hazards.flat());
+  const badge = leg.weather === 'ok' || leg.weather === 'partial'
+    ? `<span class="pill ${level === 'severe' ? 'danger' : level === 'warning' ? 'warn' : 'zero'}">${flagged
+      ? `${flagged} stretch${flagged === 1 ? '' : 'es'} with hazards` : 'No driving hazards'}</span>`
+    : '';
+
+  const summary = `<p class="route-summary">${fmtDistance(route.distanceKm)} · about ${fmtDuration(route.durationSec)} driving ·
+    ${leg.leavingNow ? 'Leaving now' : `Leaving ${depart}`}, arriving around ${arrive} ${badge}</p>`;
+
+  let note = '';
+  if (leg.weather === 'beyond') note = `<p class="note">The hourly forecast only reaches ${CONFIG.fetchDays} days ahead, so weather along this leg isn't available yet.</p>`;
+  else if (leg.weather === 'partial') note = '<p class="note">Part of this drive is beyond the forecast range, so some points have no weather yet.</p>';
+  else if (leg.weather === 'error') {
+    note = `<p class="note">${leg.error?.kind === 'network' ? "Weather along the route couldn't load. Check your connection and refresh."
+      : leg.error?.kind === 'rateLimit' ? 'Weather along the route is paused: too many requests. Refresh in a minute.'
+        : 'Weather along the route is temporarily unavailable. Refresh to try again.'}</p>`;
+  }
+
+  const rows = points.map((p, i) => {
+    const w = p.wx;
+    const hz = hazards[i];
+    const lvl = worstLevel(hz);
+    // Label the time zone at the start and wherever the drive crosses into a new one.
+    const zoneChanged = p.tzAbbr && (i === 0 || p.utcOffset !== points[i - 1].utcOffset);
+    const when = timeTag(isoAt(p.etaUtc), `${fmtClockAt(p.etaUtc, p.utcOffset, i === 0 || i === points.length - 1)}${zoneChanged ? ` ${escapeHtml(p.tzAbbr)}` : ''}`);
+    const wx = w ? `
+        ${iconHTML(w.icon, w.description)}
+        <span class="rp-sky">${escapeHtml(w.description)}
+          <span class="rp-meta"><span class="nw">${fmtTemp(w.temp)}</span>
+          <span class="nw"><span aria-hidden="true">💧</span><span class="sr-only">Precipitation</span> ${fmtPrecip(w.precip)}${w.pop != null && w.pop >= 10 ? ` · ${Math.round(w.pop)}%` : ''}</span>
+          <span class="nw"><span aria-hidden="true">💨</span><span class="sr-only">Wind</span> ${fmtWind(w.wind)}</span></span>
+        </span>` : '<span class="rp-sky rp-meta">No forecast yet</span>';
+    const flags = hz.length
+      ? `<ul class="rp-flags">${hz.map((h) => `<li class="pill ${h.level === 'severe' ? 'danger' : 'warn'}">${escapeHtml(h.text)}</li>`).join('')}</ul>`
+      : '';
+    return `
+      <li class="route-point ${lvl}">
+        <span class="rp-when"><strong>${when}</strong><span class="rp-meta">${i === 0 ? 'Start' : fmtDistance(p.km)}</span></span>
+        <span class="rp-where">${escapeHtml(i === 0 ? leg.fromName : i === points.length - 1 ? leg.toName : p.road)}</span>
+        <span class="rp-wx">${wx}</span>
+        ${flags}
+      </li>`;
+  }).join('');
+
+  return wrap(`${note}<ol class="route-points">${rows}</ol>`, summary);
+}
+
+/* ---------- Rendering: map ---------- */
+function cssColor(name) {
+  return `rgb(${getComputedStyle(document.documentElement).getPropertyValue(name).trim()})`;
+}
+
+function renderRouteMap(justShown) {
+  const el = $('#route-map');
+  if (typeof L === 'undefined') {           // map library didn't load (offline, blocked)
+    el.hidden = true;
+    return;
+  }
+  if (!routeMap) {
+    routeMap = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.5 });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(routeMap);
+    routeLayer = L.layerGroup().addTo(routeMap);
+    routeMap.setView([39.8, -98.6], 4);
+  }
+  if (justShown) routeMap.invalidateSize();
+
+  const accent = cssColor('--rgb-accent');
+  const success = cssColor('--rgb-success');
+  const error = cssColor('--rgb-error');
+  const text = cssColor('--rgb-text');
+  const bg = cssColor('--rgb-bg');
+  routeLayer.clearLayers();
+  const bounds = [];        // drivable routes (an ocean-crossing line would shrink them to a speck)
+  const pinBounds = [];
+
+  state.route.legs.forEach((leg) => {
+    if (leg.status === 'ok') {
+      L.polyline(leg.route.line, { color: accent, weight: 5, opacity: 0.8 }).addTo(routeLayer);
+      bounds.push(...leg.route.line);
+      (leg.points || []).forEach((p, i) => {
+        if (i === 0 || i === leg.points.length - 1) return;   // the stop pins cover the ends
+        const hz = routeHazards(p.wx);
+        const lvl = worstLevel(hz);
+        const color = !p.wx ? text : lvl === 'ok' ? success : error;
+        const marker = L.circleMarker([p.lat, p.lon], {
+          radius: 7, color, weight: 3, fillColor: lvl === 'severe' ? error : bg, fillOpacity: 1, opacity: p.wx ? 1 : 0.4,
+        });
+        const when = fmtClockAt(p.etaUtc, p.utcOffset, true);
+        marker.bindPopup(`<strong>${escapeHtml(p.road)}</strong><br>${escapeHtml(when)} · ${fmtDistance(p.km)} from ${escapeHtml(leg.fromName)}<br>${p.wx
+          ? `${p.wx.icon} ${escapeHtml(p.wx.description)} · ${fmtTemp(p.wx.temp)} · ${fmtWind(p.wx.wind)}${hz.length ? `<br><strong>${hz.map((h) => escapeHtml(h.text)).join(' · ')}</strong>` : ''}`
+          : 'No forecast yet'}`);
+        marker.addTo(routeLayer);
+      });
+    } else if (leg.status === 'noRoute' && leg.ends) {
+      const line = leg.ends.map((p) => [p.latitude, p.longitude]);
+      L.polyline(line, { color: text, weight: 2, opacity: 0.5, dashArray: '6 8' }).addTo(routeLayer);
+    }
+  });
+
+  state.results.forEach((r, i) => {
+    if (!r.place) return;
+    const ll = [r.place.latitude, r.place.longitude];
+    pinBounds.push(ll);
+    L.marker(ll, {
+      icon: L.divIcon({ className: `stop-pin ${r.entry.role}`, html: `<span>${i === 0 ? 'S' : i}</span>`, iconSize: [28, 28], iconAnchor: [14, 14] }),
+      title: `${i === 0 ? 'Start' : `Stop ${i}`}: ${r.current?.name || r.entry.query}`,
+      keyboard: false,
+    }).addTo(routeLayer);
+  });
+
+  // Re-fit only when the set of stops changes, not on every unit toggle.
+  const key = state.results.map((r) => r.place ? `${r.place.latitude},${r.place.longitude}` : '').join('|')
+    + state.route.legs.map((l) => l.status).join('');
+  const fit = bounds.length ? bounds : pinBounds;
+  if (fit.length && key !== routeFitKey) {
+    routeFitKey = key;
+    routeMap.fitBounds(fit, { padding: [32, 32], maxZoom: 10 });
+  }
+}
+
+/* ==========================================================================
    Events & init
    ========================================================================== */
 function onSubmit(e) {
@@ -1095,6 +1556,7 @@ function bindEvents() {
     else scheduleAutoRefresh();
     renderStatus();
   });
+  $('#depart-time').addEventListener('change', () => { if (state.route && !state.busy) trackRoute(); });
   $('#refresh-btn').addEventListener('click', (e) => { if (!isUnavailable(e.currentTarget)) trackTrip(); });
 
   $('#cards').addEventListener('click', (e) => {

@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Trip Weather Tracker</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -85,9 +87,24 @@
       <h3 class="sub-title">Leg by leg</h3>
       <div id="legs" class="legs"></div>
     </section>
+
+    <section id="route" class="panel" hidden aria-labelledby="route-heading">
+      <div class="route-head">
+        <h2 id="route-heading" class="panel-title">Weather along the route</h2>
+        <div class="field depart-field">
+          <label for="depart-time">Leave at</label>
+          <input tabindex="0" id="depart-time" type="time" value="09:00" step="900" aria-describedby="route-intro">
+        </div>
+      </div>
+      <p id="route-intro" class="note route-intro">The driving route between your stops, with the hourly forecast for when you'd reach each point. Times assume you leave at this time on each travel day and drive without stops.</p>
+      <div id="route-map" class="route-map" role="region" aria-label="Route map"></div>
+      <div id="route-legs" class="route-legs" aria-live="polite"></div>
+    </section>
   </main>
 
-  <footer class="app-footer">Weather data by <a tabindex="0" href="https://open-meteo.com/">Open-Meteo</a> · Official alerts (US) from the <a tabindex="0" href="https://www.weather.gov/">National Weather Service</a></footer>
+  <footer class="app-footer">Weather data by <a tabindex="0" href="https://open-meteo.com/">Open-Meteo</a> · Official alerts (US) from the <a tabindex="0" href="https://www.weather.gov/">National Weather Service</a> · Driving routes by <a tabindex="0" href="https://project-osrm.org/">OSRM</a> · Map © <a tabindex="0" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="app.js"></script>
 </body>
 </html>

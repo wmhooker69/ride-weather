@@ -102,7 +102,7 @@ main {
 
 .field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .departure-field { max-width: 480px; }
-input[type="text"], input[type="date"], select {
+input[type="text"], input[type="date"], input[type="time"], select {
   font: inherit; color: var(--text); background: var(--surface-2);
   border: 1px solid var(--border); border-radius: 10px;
   height: var(--control-h); padding: 0 var(--space-2); width: 100%;
@@ -319,6 +319,50 @@ tbody tr:hover { background: var(--surface-2); }
 .leg h5 { margin-bottom: var(--space-1); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .leg ul { padding-left: var(--space-3); }
 
+/* ---------- Weather along the route ---------- */
+.route-head {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-2);
+  flex-wrap: wrap; margin-bottom: var(--space-2);
+}
+.route-head .panel-title { margin-bottom: 0; }
+.depart-field { width: 160px; }
+.route-intro { margin-bottom: var(--space-3); }
+.route-map {
+  height: 400px; margin-bottom: var(--space-3); z-index: 0;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2);
+}
+.route-legs { display: grid; gap: var(--space-2); }
+.route-leg h3 { margin-bottom: var(--space-1); }
+.route-summary { color: var(--muted); margin-bottom: var(--space-2); }
+.route-summary .pill { margin-left: var(--space-1); padding: 0 var(--space-1); }
+.route-leg .note .spinner { vertical-align: middle; margin-right: var(--space-1); }
+.route-points { list-style: none; padding: 0; margin: 0; }
+.route-point {
+  display: grid; grid-template-columns: 136px minmax(120px, 1fr) minmax(0, 2fr); gap: var(--space-1) var(--space-2);
+  align-items: center; padding: var(--space-1); border-top: 1px solid var(--border); border-left: 4px solid transparent;
+}
+.route-point.warning { border-left-color: var(--warn-border); background: var(--warn-bg); }
+.route-point.severe { border-left-color: var(--danger); background: var(--warn-bg); }
+.rp-when strong, .rp-when .rp-meta { display: block; }
+.rp-meta { color: var(--muted); }
+.rp-wx { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.rp-wx .wx-icon { font-size: 22px; width: 32px; height: 32px; flex: none; }
+.rp-sky .rp-meta { display: block; }
+.rp-meta .nw { white-space: nowrap; margin-right: var(--space-1); }
+.rp-flags { grid-column: 2 / -1; list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.rp-flags .pill { padding: 0 var(--space-1); }
+
+/* Numbered stop pins on the map */
+.stop-pin span {
+  display: flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  border-radius: 50%; border: 2px solid var(--bg); box-shadow: var(--shadow);
+  color: var(--accent-ink); font-weight: var(--fw-heading); font-size: var(--fs-caption);
+}
+.stop-pin.departure span { background: var(--departure); }
+.stop-pin.destination span { background: var(--destination); }
+.leaflet-container { font: inherit; }
+.leaflet-popup-content { font-size: var(--fs-caption); line-height: var(--lh-caption); }
+
 .app-footer { text-align: center; color: var(--muted); padding: 0 var(--space-3) var(--space-4); }
 .app-footer a { color: inherit; }
 
@@ -342,7 +386,7 @@ h1, h2, h3, h4, h5, h6, strong, b, th, small, legend, summary, button, input, se
 
 /* Headings — 20px semibold */
 .panel-title, .sub-title, .destinations legend,
-.card-head h3, .leg h4, .leg-temps .t,
+.card-head h3, .leg h4, .leg-temps .t, .route-leg h3,
 .alert-banner summary, .remove-row {
   font-size: var(--fs-heading); font-weight: var(--fw-heading);
 }
@@ -354,7 +398,7 @@ h1, h2, h3, h4, h5, h6, strong, b, th, small, legend, summary, button, input, se
 .seg button, .btn, .btn.small, .field label, .global-message,
 .current .sky, .stats dd, .ok-line, .warning, .alert-body,
 .card-error p, .card-error strong, .d-date strong, .d-sky, .d-temp .hi,
-table, .leg ul {
+table, .leg ul, .rp-when strong, .rp-where, .rp-sky {
   font-size: var(--fs-body); font-weight: var(--fw-body);
 }
 
@@ -363,12 +407,13 @@ table, .leg ul {
 .alert-banner summary::after, .alert-banner .alert-meta, .badge,
 .current .sub, .stats dt, .observed, .card h4, .note, .inline-error, .level,
 .d-date span, .trip-tag, .d-sky .d-meta, .d-temp .lo, th, .pill, .footnote,
-.leg .leg-date, .leg .range, .leg h5, .delta, .app-footer {
+.leg .leg-date, .leg .range, .leg h5, .delta, .app-footer, .route-summary, .rp-meta {
   font-size: var(--fs-caption); font-weight: var(--fw-caption);
 }
 .brand p, .hint, .error, .card-head .dates, .alert-banner .alert-meta,
 .current .sub, .stats dt, .observed, .card h4, .note, .inline-error,
-.d-date span, .trip-tag, .d-sky .d-meta, .footnote, .leg .leg-date, .leg .range, .leg h5, .app-footer {
+.d-date span, .trip-tag, .d-sky .d-meta, .footnote, .leg .leg-date, .leg .range, .leg h5, .app-footer,
+.route-summary, .rp-meta {
   line-height: var(--lh-caption);
 }
 
@@ -432,6 +477,10 @@ a:hover { color: var(--text); }
 
   /* Single-column layouts */
   .cards, .legs, .stats, .dest-row { grid-template-columns: minmax(0, 1fr); }
+  .route-map { height: 320px; }
+  .depart-field { width: 100%; }
+  .route-point { grid-template-columns: 96px minmax(0, 1fr); }
+  .rp-wx { grid-column: 2; }
   .form-actions, .status-bar, .submit-wrap { flex-direction: column; align-items: stretch; }
   .status-actions { flex-direction: column; align-items: stretch; }
   .form-actions > *, .saved { min-width: 0; }
