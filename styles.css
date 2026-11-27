@@ -51,7 +51,27 @@
   --shadow-button-hover: inset 0 0 0 999px rgb(var(--rgb-text) / .1), 0 2px 8px rgb(var(--rgb-text) / .16);
 }
 
+/* Dark theme — the same five roles, re-tuned for a dark background:
+   background #0F172A · text #E2E8F0 · accent #60A5FA · success #4ADE80 · error #F87171 */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --rgb-bg: 15 23 42;
+  --rgb-text: 226 232 240;
+  --rgb-accent: 96 165 250;
+  --rgb-success: 74 222 128;
+  --rgb-error: 248 113 113;
+  --shadow: none;   /* shadows don't read on a dark page; borders carry the edges */
+}
+/* Dark map: invert the light street tiles, keeping water blue-ish */
+:root[data-theme="dark"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
+:root[data-theme="dark"] .leaflet-bar a,
+:root[data-theme="dark"] .leaflet-control-attribution,
+:root[data-theme="dark"] .leaflet-popup-content-wrapper,
+:root[data-theme="dark"] .leaflet-popup-tip { background: var(--bg); color: var(--text); }
+:root[data-theme="dark"] .leaflet-control-attribution a { color: var(--accent); }
+
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* hidden wins over display: flex/grid on classes */
 
 body {
   margin: 0;
@@ -74,7 +94,7 @@ h1, h2, h3, h4, h5, h6, p, ul, dl, dd, fieldset, legend { margin: 0; padding: 0;
 }
 .brand h1 { letter-spacing: -.01em; }
 .brand p { margin-top: var(--space-1); color: var(--muted); }
-.prefs { display: flex; gap: var(--space-1); }
+.prefs { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 
 .seg {
   display: inline-flex; background: var(--surface); border: 1px solid var(--border);
@@ -101,7 +121,9 @@ main {
 .sub-title { margin: var(--space-4) 0 var(--space-2); }
 
 .field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.departure-field { max-width: 480px; }
+.departure-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: flex-start; }
+.departure-field { flex: 1 1 320px; max-width: 480px; }
+.depart-field { flex: 0 0 200px; }
 input[type="text"], input[type="date"], input[type="time"], select {
   font: inherit; color: var(--text); background: var(--surface-2);
   border: 1px solid var(--border); border-radius: 10px;
@@ -123,6 +145,7 @@ input.invalid { border-color: var(--danger); }
   border: 1px solid var(--border); border-radius: 12px;
 }
 .dest-row input { background: var(--surface); }
+.dest-row.is-last .remove-row { grid-column: 4; }   /* keep × in place when Leave is hidden */
 .remove-row {
   /* label line (24px) + label gap (8px) puts it level with the inputs */
   margin-top: var(--space-4); width: var(--control-h); height: var(--control-h); padding: 0;
@@ -320,12 +343,7 @@ tbody tr:hover { background: var(--surface-2); }
 .leg ul { padding-left: var(--space-3); }
 
 /* ---------- Weather along the route ---------- */
-.route-head {
-  display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-2);
-  flex-wrap: wrap; margin-bottom: var(--space-2);
-}
-.route-head .panel-title { margin-bottom: 0; }
-.depart-field { width: 160px; }
+#route .panel-title { margin-bottom: var(--space-1); }
 .route-intro { margin-bottom: var(--space-3); }
 .route-map {
   height: 400px; margin-bottom: var(--space-3); z-index: 0;
@@ -477,8 +495,9 @@ a:hover { color: var(--text); }
 
   /* Single-column layouts */
   .cards, .legs, .stats, .dest-row { grid-template-columns: minmax(0, 1fr); }
+  .dest-row.is-last .remove-row { grid-column: auto; }
   .route-map { height: 320px; }
-  .depart-field { width: 100%; }
+  .depart-field { flex-basis: 100%; }
   .route-point { grid-template-columns: 96px minmax(0, 1fr); }
   .rp-wx { grid-column: 2; }
   .form-actions, .status-bar, .submit-wrap { flex-direction: column; align-items: stretch; }

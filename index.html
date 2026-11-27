@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Trip Weather Tracker</title>
+  <script>document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';</script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="styles.css">
@@ -23,6 +24,10 @@
         <button tabindex="0" type="button" data-pref="windUnit" data-value="mph">mph</button>
         <button tabindex="0" type="button" data-pref="windUnit" data-value="kmh">km/h</button>
       </div>
+      <div class="seg" role="group" aria-label="Color theme">
+        <button tabindex="0" type="button" data-pref="theme" data-value="light"><span aria-hidden="true">☀︎</span> Light</button>
+        <button tabindex="0" type="button" data-pref="theme" data-value="dark"><span aria-hidden="true">☾</span> Dark</button>
+      </div>
     </div>
   </header>
 
@@ -30,11 +35,18 @@
     <section class="panel" aria-labelledby="trip-heading">
       <h2 id="trip-heading" class="panel-title">Your trip</h2>
       <form id="trip-form" novalidate autocomplete="off">
-        <div class="field departure-field">
-          <label for="departure-city">Departure city</label>
-          <input id="departure-city" type="text" placeholder="e.g. Chicago, IL" autocomplete="off"
-                 aria-describedby="err-departure-city">
-          <small class="error" id="err-departure-city" data-error-for="departure-city"></small>
+        <div class="departure-row">
+          <div class="field departure-field">
+            <label for="departure-city">Departure city</label>
+            <input id="departure-city" type="text" placeholder="e.g. Chicago, IL" autocomplete="off"
+                   aria-describedby="err-departure-city">
+            <small class="error" id="err-departure-city" data-error-for="departure-city"></small>
+          </div>
+          <div class="field depart-field">
+            <label for="departure-date">Leave</label>
+            <input id="departure-date" type="date" aria-describedby="err-departure-date">
+            <small class="error" id="err-departure-date" data-error-for="departure-date"></small>
+          </div>
         </div>
 
         <fieldset class="destinations">
@@ -89,14 +101,8 @@
     </section>
 
     <section id="route" class="panel" hidden aria-labelledby="route-heading">
-      <div class="route-head">
-        <h2 id="route-heading" class="panel-title">Weather along the route</h2>
-        <div class="field depart-field">
-          <label for="depart-time">Leave at</label>
-          <input tabindex="0" id="depart-time" type="time" value="09:00" step="900" aria-describedby="route-intro">
-        </div>
-      </div>
-      <p id="route-intro" class="note route-intro">The driving route between your stops, with the hourly forecast for when you'd reach each point. Times assume you leave at this time on each travel day and drive without stops.</p>
+      <h2 id="route-heading" class="panel-title">Weather along the route</h2>
+      <p class="note route-intro">The driving route between your stops, with the hourly forecast for when you'd reach each point. Times assume you leave at 9 AM on each Leave date and drive without stops.</p>
       <div id="route-map" class="route-map" role="region" aria-label="Route map"></div>
       <div id="route-legs" class="route-legs" aria-live="polite"></div>
     </section>

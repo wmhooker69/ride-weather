@@ -73,11 +73,12 @@ const PACKING_RULES = {
   similarC: 2,
 };
 
-const DEFAULT_PREFS = { tempUnit: 'F', windUnit: 'mph', autoRefresh: true };
+const DEFAULT_PREFS = { tempUnit: 'F', windUnit: 'mph', autoRefresh: true, theme: 'light' };
+const systemTheme = () => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
 const state = {
   prefs: { ...DEFAULT_PREFS },
-  trip: null,          // { departure, destinations: [{ city, start, end }] }
+  trip: null,          // { departure, departureDate, destinations: [{ city, start, end }] } — the last destination has no end
   results: [],         // one entry per city, in trip order
   busy: false,
   generation: 0,       // ignore results from superseded fetches
@@ -562,7 +563,8 @@ function cardHTML(r, i) {
   const n = daysInclusive(e.start, e.end);
   const dates = isDep
     ? `Leaving ${timeTag(e.start, fmtDay(e.start))}`
-    : `${timeTag(e.start, fmtDay(e.start))} – ${timeTag(e.end, fmtDay(e.end))} · ${n} day${n === 1 ? '' : 's'}`;
+    : !e.hasLeave ? `Arriving ${timeTag(e.start, fmtDay(e.start))}`
+      : `${timeTag(e.start, fmtDay(e.start))} – ${timeTag(e.end, fmtDay(e.end))} · ${n} day${n === 1 ? '' : 's'}`;
 
   const head = `
     <header class="card-head">
@@ -688,7 +690,7 @@ function renderComparison() {
     const isDep = e.role === 'departure';
     const name = r.current ? r.current.name : e.query;
     const md = { month: 'short', day: 'numeric' };
-    const dates = isDep ? timeTag(e.start, fmtDay(e.start, md))
+    const dates = isDep || !e.hasLeave ? timeTag(e.start, fmtDay(e.start, md))
       : `${timeTag(e.start, fmtDay(e.start, md))} – ${timeTag(e.end, fmtDay(e.end, md))}`;
     const cityCell = `<th scope="row" class="cell-city"><strong>${escapeHtml(name)}</strong><span class="role-badge ${e.role}">${isDep ? 'Departure' : `Stop ${i}`}</span></th>`;
 
@@ -746,7 +748,7 @@ function legsHTML() {
     const fromName = from.current?.shortName || from.entry.query;
     const toName = to.current?.shortName || to.entry.query;
     const header = `<h4>Leg ${i} · ${escapeHtml(fromName)} → ${escapeHtml(toName)}</h4>
-      <p class="leg-date">Travel day ${timeTag(to.entry.start, fmtDay(to.entry.start))}</p>`;
+      <p class="leg-date">Travel day ${timeTag(from.entry.end, fmtDay(from.entry.end))}</p>`;
 
     if (!from.current || !to.current) {
       const msg = (from.loading || to.loading) ? 'Waiting for weather data…' : `Weather unavailable for ${escapeHtml(!from.current ? fromName : toName)}, so this leg can't be compared.`;
@@ -812,6 +814,7 @@ function renderGlobalMessage() {
 }
 
 function renderPrefs() {
+  document.documentElement.dataset.theme = state.prefs.theme;
   $$('[data-pref]').forEach((b) => b.setAttribute('aria-pressed', String(state.prefs[b.dataset.pref] === b.dataset.value)));
 }
 
@@ -836,10 +839,10 @@ function setBusy(busy) {
    Fetch orchestration & refresh
    ========================================================================== */
 function buildEntries(trip) {
-  const first = trip.destinations[0];
   return [
-    { role: 'departure', query: trip.departure, start: first.start, end: first.start },
-    ...trip.destinations.map((d) => ({ role: 'destination', query: d.city, start: d.start, end: d.end })),
+    { role: 'departure', query: trip.departure, start: trip.departureDate, end: trip.departureDate, hasLeave: true },
+    // The final destination has no Leave date: treat its stay as the arrival day.
+    ...trip.destinations.map((d) => ({ role: 'destination', query: d.city, start: d.start, end: d.end || d.start, hasLeave: Boolean(d.end) })),
   ];
 }
 
@@ -905,7 +908,7 @@ const CITY_RE = /^[\p{L}\p{M}][\p{L}\p{M}\s.,'’()-]*$/u;
 function addDestinationRow(data = {}) {
   const id = ++rowSeq;
   const rows = $$('.dest-row');
-  const prevEnd = rows.length ? $('[name="end"]', rows[rows.length - 1]).value : '';
+  const prevEnd = rows.length ? $('[name="end"]', rows[rows.length - 1]).value : $('#departure-date').value;
 
   const row = document.createElement('div');
   row.className = 'dest-row';
@@ -922,7 +925,7 @@ function addDestinationRow(data = {}) {
       <input id="dest-start-${id}" name="start" type="date" aria-describedby="err-dest-start-${id}">
       <small class="error" id="err-dest-start-${id}" data-error-for="dest-start-${id}"></small>
     </div>
-    <div class="field">
+    <div class="field leave">
       <label for="dest-end-${id}">Leave</label>
       <input id="dest-end-${id}" name="end" type="date" aria-describedby="err-dest-end-${id}">
       <small class="error" id="err-dest-end-${id}" data-error-for="dest-end-${id}"></small>
@@ -937,6 +940,19 @@ function addDestinationRow(data = {}) {
   return row;
 }
 
+/* Before adding a destination, give the last one a Leave date if it has none:
+   the day after it starts (one night). The new row then starts that day. */
+function fillPreviousLeave() {
+  const rows = $$('.dest-row');
+  const last = rows[rows.length - 1];
+  if (!last) return;
+  const start = $('[name="start"]', last);
+  const end = $('[name="end"]', last);
+  if (!start.value || end.value) return;
+  end.value = addDaysISO(start.value, 1);
+  state.touched.add(end.id);
+}
+
 function removeDestinationRow(row) {
   if ($$('.dest-row').length <= 1) return;
   $$('input', row).forEach((input) => state.touched.delete(input.id));
@@ -948,18 +964,23 @@ function removeDestinationRow(row) {
 function updateRowLabels() {
   const rows = $$('.dest-row');
   rows.forEach((row, i) => {
+    const isLast = i === rows.length - 1;
     $('.field.city label', row).textContent = `Destination ${i + 1}`;
     setUnavailable($('.remove-row', row), rows.length <= 1);
+    // A Leave date only matters when there's another destination to drive to.
+    row.classList.toggle('is-last', isLast);
+    $('.field.leave', row).hidden = isLast;
   });
 }
 
 function readTrip() {
   return {
     departure: $('#departure-city').value.trim(),
+    departureDate: $('#departure-date').value,
     destinations: $$('.dest-row').map((row) => ({
       city: $('[name="city"]', row).value.trim(),
       start: $('[name="start"]', row).value,
-      end: $('[name="end"]', row).value,
+      end: row.classList.contains('is-last') ? '' : $('[name="end"]', row).value,
     })),
   };
 }
@@ -968,6 +989,7 @@ function fillForm(trip) {
   $('#destination-rows').innerHTML = '';
   state.touched.clear();
   $('#departure-city').value = trip?.departure ?? '';
+  $('#departure-date').value = trip?.departureDate ?? '';
   const dests = trip?.destinations?.length ? trip.destinations : [{}];
   dests.forEach((d) => addDestinationRow(d));
 }
@@ -986,19 +1008,32 @@ function validateForm() {
   if (dep) errors['departure-city'] = dep;
 
   const today = todayISO();
+  const depDate = $('#departure-date');
+  depDate.min = today;
+  if (!depDate.value) errors[depDate.id] = 'Choose a leave date.';
+  else if (depDate.value < today) errors[depDate.id] = "Leave date can't be in the past.";
+
+  // Each arrival must be on or after the day you leave the stop before it.
+  let prevLeave = depDate.value;
+  let prevLabel = 'you leave';
   $$('.dest-row').forEach((row) => {
     const city = $('[name="city"]', row);
     const start = $('[name="start"]', row);
     const end = $('[name="end"]', row);
-    start.min = today;
-    end.min = start.value || today;
+    start.min = prevLeave && prevLeave > today ? prevLeave : today;
+    end.min = start.value || start.min;
 
     const ce = validateCity(city.value, 'destination city');
     if (ce) errors[city.id] = ce;
     if (!start.value) errors[start.id] = 'Choose an arrival date.';
     else if (start.value < today) errors[start.id] = "Arrival can't be in the past.";
-    if (!end.value) errors[end.id] = 'Choose a leave date.';
-    else if (start.value && end.value < start.value) errors[end.id] = 'Must be on or after arrival.';
+    else if (prevLeave && start.value < prevLeave) errors[start.id] = `Must be on or after ${prevLabel}.`;
+    if (!row.classList.contains('is-last')) {
+      if (!end.value) errors[end.id] = 'Choose a leave date.';
+      else if (start.value && end.value < start.value) errors[end.id] = 'Must be on or after arrival.';
+    }
+    prevLeave = row.classList.contains('is-last') ? '' : end.value;
+    prevLabel = 'the previous Leave date';
   });
   return errors;
 }
@@ -1022,7 +1057,7 @@ function validateAndRender() {
 }
 
 function tripLabel(t) {
-  const start = t.destinations[0]?.start;
+  const start = t.departureDate;
   return `${t.departure} → ${t.destinations.map((d) => d.city).join(', ')}${start ? ` (${fmtDay(start, { month: 'short', day: 'numeric' })})` : ''}`;
 }
 
@@ -1259,14 +1294,14 @@ const worstLevel = (hazards) => (hazards.some((h) => h.level === 'severe') ? 'se
 async function trackRoute(gen = state.generation) {
   const rs = state.results;
   if (rs.length < 2) { state.route = null; renderRoute(); return; }
-  const departTime = $('#depart-time').value || CONFIG.route.defaultDepartTime;
+  const departTime = CONFIG.route.defaultDepartTime;
 
   state.route = {
     legs: rs.slice(1).map((to, j) => ({
       index: j + 1,
       fromName: rs[j].current?.shortName || rs[j].entry.query,
       toName: to.current?.shortName || to.entry.query,
-      travelDate: to.entry.start,
+      travelDate: rs[j].entry.end,   // the Leave date of the stop you're driving from
       status: 'loading',
     })),
   };
@@ -1514,7 +1549,15 @@ function bindEvents() {
     }
   });
 
+  $('#departure-date').addEventListener('change', (e) => {
+    const firstArrive = $('.dest-row [name="start"]');
+    if (firstArrive && !firstArrive.value && e.target.value) {
+      firstArrive.value = e.target.value;
+      validateAndRender();
+    }
+  });
   $('#add-destination').addEventListener('click', () => {
+    fillPreviousLeave();
     const row = addDestinationRow();
     $('[name="city"]', row).focus();
   });
@@ -1556,7 +1599,6 @@ function bindEvents() {
     else scheduleAutoRefresh();
     renderStatus();
   });
-  $('#depart-time').addEventListener('change', () => { if (state.route && !state.busy) trackRoute(); });
   $('#refresh-btn').addEventListener('click', (e) => { if (!isUnavailable(e.currentTarget)) trackTrip(); });
 
   $('#cards').addEventListener('click', (e) => {
@@ -1574,7 +1616,7 @@ function bindEvents() {
 
 function init() {
   clearSavedData();
-  state.prefs = { ...DEFAULT_PREFS };
+  state.prefs = { ...DEFAULT_PREFS, theme: systemTheme() };
   fillForm(null);
   bindEvents();
   renderPrefs();
