@@ -11,47 +11,7 @@
 </head>
 <body>
   <header class="app-header">
-    <!-- Page-load ride: left to right through sun, rain, snow, then sun again. Decorative only. -->
-    <div class="ride-scene" aria-hidden="true">
-      <svg class="backdrop" viewBox="0 0 1200 180" preserveAspectRatio="none" focusable="false">
-        <defs>
-          <linearGradient id="sc-sky"><stop offset="0" class="sky-sun"/><stop offset="0.18" class="sky-sun"/><stop offset="0.27" class="sky-rain"/><stop offset="0.47" class="sky-rain"/><stop offset="0.54" class="sky-snow"/><stop offset="0.74" class="sky-snow"/><stop offset="0.82" class="sky-sun"/><stop offset="1" class="sky-sun"/></linearGradient>
-          <linearGradient id="sc-far"><stop offset="0" class="far-sun"/><stop offset="0.18" class="far-sun"/><stop offset="0.27" class="far-rain"/><stop offset="0.47" class="far-rain"/><stop offset="0.54" class="far-snow"/><stop offset="0.74" class="far-snow"/><stop offset="0.82" class="far-sun"/><stop offset="1" class="far-sun"/></linearGradient>
-          <linearGradient id="sc-near"><stop offset="0" class="near-sun"/><stop offset="0.18" class="near-sun"/><stop offset="0.27" class="near-rain"/><stop offset="0.47" class="near-rain"/><stop offset="0.54" class="near-snow"/><stop offset="0.74" class="near-snow"/><stop offset="0.82" class="near-sun"/><stop offset="1" class="near-sun"/></linearGradient>
-          <linearGradient id="sc-ground"><stop offset="0" class="ground-sun"/><stop offset="0.18" class="ground-sun"/><stop offset="0.27" class="ground-rain"/><stop offset="0.47" class="ground-rain"/><stop offset="0.54" class="ground-snow"/><stop offset="0.74" class="ground-snow"/><stop offset="0.82" class="ground-sun"/><stop offset="1" class="ground-sun"/></linearGradient>
-          <linearGradient id="sc-road"><stop offset="0" class="road-sun"/><stop offset="0.18" class="road-sun"/><stop offset="0.27" class="road-rain"/><stop offset="0.47" class="road-rain"/><stop offset="0.54" class="road-snow"/><stop offset="0.74" class="road-snow"/><stop offset="0.82" class="road-sun"/><stop offset="1" class="road-sun"/></linearGradient>
-          <linearGradient id="sc-haze" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" class="haze-top"/><stop offset="1" class="haze-bottom"/>
-          </linearGradient>
-        </defs>
-        <rect width="1200" height="150" fill="url(#sc-sky)"/>
-        <rect width="1200" height="150" fill="url(#sc-haze)"/>
-        <path fill="url(#sc-far)" d="M0 112 C80 92 150 98 220 88 C300 76 360 96 430 90 C520 82 580 70 660 84 C740 98 800 78 880 80 C960 82 1020 96 1100 86 C1150 80 1180 88 1200 92 V150 H0 Z"/>
-        <path fill="url(#sc-near)" d="M0 128 C70 118 140 124 210 116 C290 108 350 122 420 118 C500 114 560 104 640 114 C720 124 790 110 860 112 C940 114 1010 126 1090 118 C1140 114 1180 120 1200 122 V150 H0 Z"/>
-        <rect y="138" width="1200" height="12" fill="url(#sc-ground)"/>
-        <rect y="148" width="1200" height="32" fill="url(#sc-road)"/>
-        <path class="road-edge" d="M0 150 H1200 M0 178 H1200"/>
-        <path class="lane" d="M0 164 H1200"/>
-        <!-- rain: wet sheen and puddle reflections -->
-        <path class="wet" d="M300 156 H600 M320 172 H580"/>
-        <ellipse class="puddle" cx="380" cy="170" rx="34" ry="2.5"/>
-        <ellipse class="puddle" cx="520" cy="157" rx="26" ry="2"/>
-        <!-- snow: banks on the shoulder and slush in the tyre tracks -->
-        <path class="snowbank" d="M640 150 C660 144 690 146 720 147 C760 143 800 146 840 145 C870 144 890 147 900 150 Z"/>
-        <path class="slush" d="M650 158 H890 M650 171 H890"/>
-      </svg>
-      <div class="sun s1"></div>
-      <div class="sun s2"></div>
-      <svg class="cloud rain" style="left:21%;top:6px;width:150px" viewBox="0 0 120 50"><path d="M14 44 C4 44 2 32 12 29 C10 18 24 12 33 18 C38 6 58 4 64 16 C72 8 88 10 90 22 C102 20 112 30 106 40 C112 44 108 48 100 48 L18 48 C12 48 10 46 14 44 Z"/><path class="lit" transform="translate(8 -4) scale(.86)" d="M14 44 C4 44 2 32 12 29 C10 18 24 12 33 18 C38 6 58 4 64 16 C72 8 88 10 90 22 C102 20 112 30 106 40 C112 44 108 48 100 48 L18 48 C12 48 10 46 14 44 Z"/></svg>
-      <svg class="cloud rain" style="left:30%;top:0px;width:190px" viewBox="0 0 120 50"><path d="M14 44 C4 44 2 32 12 29 C10 18 24 12 33 18 C38 6 58 4 64 16 C72 8 88 10 90 22 C102 20 112 30 106 40 C112 44 108 48 100 48 L18 48 C12 48 10 46 14 44 Z"/><path class="lit" transform="translate(8 -4) scale(.86)" d="M14 44 C4 44 2 32 12 29 C10 18 24 12 33 18 C38 6 58 4 64 16 C72 8 88 10 90 22 C102 20 112 30 106 40 C112 44 108 48 100 48 L18 48 C12 48 10 46 14 44 Z"/></svg>
-      <svg class="cloud rain" style="left:41%;top:8px;width:160px" viewBox="0 0 120 50"><path d="M14 44 C4 44 2 32 12 29 C10 18 24 12 33 18 C38 6 58 4 64 16 C72 8 88 10 90 22 C102 20 112 30 106 40 C112 44 108 48 100 48 L18 48 C12 48 10 46 14 44 Z"/><path class="lit" transform="translate(8 -4) scale(.86)" d="M14 44 C4 44 2 32 12 29 C10 18 24 12 33 18 C38 6 58 4 64 16 C72 8 88 10 90 22 C102 20 112 30 106 40 C112 44 108 48 100 48 L18 48 C12 48 10 46 14 44 Z"/></svg>
-      <svg class="cloud snow" style="left:49%;top:4px;width:170px" viewBox="0 0 120 50"><path d="M14 44 C4 44 2 32 12 29 C10 18 24 12 33 18 C38 6 58 4 64 16 C72 8 88 10 90 22 C102 20 112 30 106 40 C112 44 108 48 100 48 L18 48 C12 48 10 46 14 44 Z"/><path class="lit" transform="translate(8 -4) scale(.86)" d="M14 44 C4 44 2 32 12 29 C10 18 24 12 33 18 C38 6 58 4 64 16 C72 8 88 10 90 22 C102 20 112 30 106 40 C112 44 108 48 100 48 L18 48 C12 48 10 46 14 44 Z"/></svg>
-      <svg class="cloud snow" style="left:60%;top:0px;width:190px" viewBox="0 0 120 50"><path d="M14 44 C4 44 2 32 12 29 C10 18 24 12 33 18 C38 6 58 4 64 16 C72 8 88 10 90 22 C102 20 112 30 106 40 C112 44 108 48 100 48 L18 48 C12 48 10 46 14 44 Z"/><path class="lit" transform="translate(8 -4) scale(.86)" d="M14 44 C4 44 2 32 12 29 C10 18 24 12 33 18 C38 6 58 4 64 16 C72 8 88 10 90 22 C102 20 112 30 106 40 C112 44 108 48 100 48 L18 48 C12 48 10 46 14 44 Z"/></svg>
-      <svg class="cloud snow" style="left:70%;top:8px;width:140px" viewBox="0 0 120 50"><path d="M14 44 C4 44 2 32 12 29 C10 18 24 12 33 18 C38 6 58 4 64 16 C72 8 88 10 90 22 C102 20 112 30 106 40 C112 44 108 48 100 48 L18 48 C12 48 10 46 14 44 Z"/><path class="lit" transform="translate(8 -4) scale(.86)" d="M14 44 C4 44 2 32 12 29 C10 18 24 12 33 18 C38 6 58 4 64 16 C72 8 88 10 90 22 C102 20 112 30 106 40 C112 44 108 48 100 48 L18 48 C12 48 10 46 14 44 Z"/></svg>
-      <div class="precip rain"></div>
-      <div class="precip snow"></div>
-      <img class="bike" src="images/road-glide.png" alt="" width="322" height="239" decoding="async">
-    </div>
+    <img class="header-gif" src="images/ride.gif" alt="" width="380" height="337">
     <div class="brand">
       <h1>Trip Weather Tracker</h1>
       <p class="tagline">Know before you go.</p>

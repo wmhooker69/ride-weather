@@ -97,151 +97,11 @@ h1, h2, h3, h4, h5, h6, p, ul, dl, dd, fieldset, legend { margin: 0; padding: 0;
 .brand .tagline { color: var(--accent); }
 .prefs { display: flex; flex-wrap: wrap; gap: var(--space-1); justify-self: end; }   /* own row, right-aligned */
 
-/* ---------- Page-load ride: a touring bike crosses sun → rain → snow → sun ----------
-   The backdrop is one SVG stretched to the scene width; its colours are palette mixes set here,
-   so the scene stays inside the five-colour palette and re-tints itself for the dark theme. */
-.ride-scene {
-  /* sky */
-  --sky-sun: color-mix(in srgb, var(--accent) 42%, var(--bg));
-  --sky-rain: color-mix(in srgb, var(--text) 48%, var(--bg));
-  --sky-snow: color-mix(in srgb, var(--text) 20%, var(--bg));
-  --haze: var(--bg);
-  /* far hills fade into the sky; near hills carry the season */
-  --far-sun: color-mix(in srgb, var(--accent) 30%, color-mix(in srgb, var(--text) 30%, var(--bg)));
-  --far-rain: color-mix(in srgb, var(--text) 58%, var(--bg));
-  --far-snow: color-mix(in srgb, var(--text) 30%, var(--bg));
-  --near-sun: color-mix(in srgb, var(--ok) 55%, var(--text));
-  --near-rain: color-mix(in srgb, var(--ok) 25%, var(--text));
-  --near-snow: color-mix(in srgb, var(--text) 8%, var(--bg));
-  --ground-sun: color-mix(in srgb, var(--ok) 60%, var(--bg));
-  --ground-rain: color-mix(in srgb, var(--ok) 35%, var(--text));
-  --ground-snow: var(--bg);
-  /* asphalt: dry, wet (darker), slushy (lighter) */
-  --road-sun: color-mix(in srgb, var(--text) 72%, var(--bg));
-  --road-rain: color-mix(in srgb, var(--text) 88%, var(--bg));
-  --road-snow: color-mix(in srgb, var(--text) 55%, var(--bg));
-  --cloud-rain: color-mix(in srgb, var(--text) 62%, var(--bg));
-  --cloud-snow: color-mix(in srgb, var(--text) 28%, var(--bg));
-  --drop: color-mix(in srgb, var(--accent) 35%, var(--bg));
-  --flake: var(--bg);
-  --sun-core: var(--bg);
-  --bike-w: 184px;
-  position: relative; height: 184px; overflow: hidden;
+/* Header image: an animated GIF of a touring bike riding through changing weather. Decorative.
+   Shown at its natural size (380×337) so it stays sharp, centered above the title. */
+.header-gif {
+  display: block; justify-self: center; width: 100%; max-width: 380px; height: auto;
   border-radius: var(--radius); border: 1px solid var(--border);
-}
-/* Dark theme: the same ride at dusk */
-:root[data-theme="dark"] .ride-scene {
-  --sky-sun: color-mix(in srgb, var(--accent) 38%, var(--bg));
-  --sky-rain: color-mix(in srgb, var(--text) 14%, var(--bg));
-  --sky-snow: color-mix(in srgb, var(--text) 28%, var(--bg));
-  --haze: color-mix(in srgb, var(--accent) 45%, var(--text));
-  --far-sun: color-mix(in srgb, var(--accent) 25%, var(--bg));
-  --far-rain: color-mix(in srgb, var(--text) 8%, var(--bg));
-  --far-snow: color-mix(in srgb, var(--text) 38%, var(--bg));
-  --near-sun: color-mix(in srgb, var(--ok) 22%, var(--bg));
-  --near-rain: color-mix(in srgb, var(--ok) 10%, var(--bg));
-  --near-snow: color-mix(in srgb, var(--text) 34%, var(--bg));
-  --ground-sun: color-mix(in srgb, var(--ok) 30%, var(--bg));
-  --ground-rain: color-mix(in srgb, var(--ok) 14%, var(--bg));
-  --ground-snow: color-mix(in srgb, var(--text) 45%, var(--bg));
-  --road-sun: color-mix(in srgb, var(--text) 16%, var(--bg));
-  --road-rain: color-mix(in srgb, var(--text) 8%, var(--bg));
-  --road-snow: color-mix(in srgb, var(--text) 30%, var(--bg));
-  --cloud-rain: color-mix(in srgb, var(--text) 22%, var(--bg));
-  --cloud-snow: color-mix(in srgb, var(--text) 42%, var(--bg));
-  --drop: color-mix(in srgb, var(--accent) 60%, var(--text));
-  --flake: var(--text);
-  --sun-core: var(--text);
-}
-.ride-scene .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
-.backdrop .sky-sun { stop-color: var(--sky-sun); }   .backdrop .sky-rain { stop-color: var(--sky-rain); }   .backdrop .sky-snow { stop-color: var(--sky-snow); }
-.backdrop .far-sun { stop-color: var(--far-sun); }   .backdrop .far-rain { stop-color: var(--far-rain); }   .backdrop .far-snow { stop-color: var(--far-snow); }
-.backdrop .near-sun { stop-color: var(--near-sun); } .backdrop .near-rain { stop-color: var(--near-rain); } .backdrop .near-snow { stop-color: var(--near-snow); }
-.backdrop .ground-sun { stop-color: var(--ground-sun); } .backdrop .ground-rain { stop-color: var(--ground-rain); } .backdrop .ground-snow { stop-color: var(--ground-snow); }
-.backdrop .road-sun { stop-color: var(--road-sun); } .backdrop .road-rain { stop-color: var(--road-rain); } .backdrop .road-snow { stop-color: var(--road-snow); }
-.backdrop .haze-top { stop-color: var(--haze); stop-opacity: 0; }
-.backdrop .haze-bottom { stop-color: var(--haze); stop-opacity: .45; }
-.backdrop .road-edge { fill: none; stroke: var(--bg); stroke-width: 1.5; opacity: .55; }
-.backdrop .lane { fill: none; stroke: var(--bg); stroke-width: 2; stroke-dasharray: 26 30; opacity: .85; }
-.backdrop .wet { fill: none; stroke: var(--bg); stroke-width: 1; opacity: .22; }
-.backdrop .puddle { fill: var(--sky-rain); opacity: .55; }
-.backdrop .snowbank { fill: var(--ground-snow); }
-.backdrop .slush { fill: none; stroke: var(--ground-snow); stroke-width: 3; opacity: .45; stroke-dasharray: 40 14 70 22; }
-
-/* Sun: a bright core with a soft halo */
-.ride-scene .sun {
-  position: absolute; top: 18px; width: 30px; height: 30px; border-radius: 50%;
-  background: var(--sun-core);
-  box-shadow: 0 0 18px 8px rgb(var(--rgb-bg) / .85), 0 0 60px 30px rgb(var(--rgb-bg) / .35);
-}
-:root[data-theme="dark"] .ride-scene .sun {
-  box-shadow: 0 0 14px 6px rgb(var(--rgb-text) / .5), 0 0 50px 24px rgb(var(--rgb-text) / .15);
-}
-.ride-scene .sun.s1 { left: 9%; }
-.ride-scene .sun.s2 { left: 88%; }
-
-/* Clouds drift slowly while it rains and snows */
-.ride-scene .cloud { position: absolute; z-index: 1; height: auto; filter: blur(1.2px); animation: cloud-drift 14s ease-in-out .3s 1 both; }
-.ride-scene .cloud.rain { fill: var(--cloud-rain); }
-.ride-scene .cloud.snow { fill: var(--cloud-snow); }
-/* a lighter, sunlit top layer gives each cloud some depth */
-.ride-scene .cloud .lit { fill: var(--bg); opacity: .28; }
-:root[data-theme="dark"] .ride-scene .cloud .lit { fill: var(--text); opacity: .12; }
-@keyframes cloud-drift { from { transform: translateX(-12px); } to { transform: translateX(12px); } }
-
-/* Rain and snow: tiled drops and flakes in layers at different sizes and speeds,
-   faded at the edges so the weather blends into the next stretch of road */
-.ride-scene .precip {
-  position: absolute; top: 30px; bottom: 30px;
-  /* fade in from the sides and from under the clouds */
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 30%);
-  -webkit-mask-composite: source-in;
-          mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 30%);
-          mask-composite: intersect;
-}
-.ride-scene .precip.rain {
-  left: 21%; width: 32%; opacity: .55;
-  background-image:
-    radial-gradient(.8px 9px at 50% 50%, var(--drop) 85%, transparent 100%),
-    radial-gradient(.6px 6px at 50% 50%, var(--drop) 85%, transparent 100%),
-    radial-gradient(.5px 4px at 50% 50%, var(--drop) 85%, transparent 100%);
-  background-size: 13px 31px, 19px 23px, 11px 17px;
-  background-position: 0 0, 6px 11px, 3px 5px;
-  transform: skewX(-10deg);
-  animation: rain-fall .35s linear .3s 40;
-}
-.ride-scene .precip.snow {
-  left: 47%; width: 33%;
-  background-image:
-    radial-gradient(circle at 50% 50%, var(--flake) 2.4px, transparent 3px),
-    radial-gradient(circle at 50% 50%, var(--flake) 1.6px, transparent 2.1px),
-    radial-gradient(circle at 50% 50%, var(--flake) 1px, transparent 1.5px);
-  background-size: 41px 37px, 27px 29px, 17px 19px;
-  background-position: 0 0, 13px 9px, 7px 3px;
-  animation: snow-fall 4s linear .3s 4;
-}
-@keyframes rain-fall { to { background-position: -4px 31px, 2px 34px, 1px 22px; } }
-@keyframes snow-fall { to { background-position: 30px 74px, -10px 67px, 12px 41px; } }
-
-/* The bike: a photo cut out of its background (images/road-glide.png), riding on the near lane */
-.ride-scene .bike {
-  position: absolute; bottom: 6px; left: calc(97% - var(--bike-w)); width: var(--bike-w); height: auto; z-index: 2;
-  filter: drop-shadow(0 4px 3px rgb(var(--rgb-text) / .45));
-  animation: ride 12s linear .3s both, bike-rumble .25s ease-in-out .3s 48 alternate;
-}
-:root[data-theme="dark"] .ride-scene .bike { filter: drop-shadow(0 0 1px rgb(var(--rgb-text) / .5)); }
-/* Left to right; slower through the rain and slowest in the snow */
-@keyframes ride {
-  0%   { left: calc(-1 * var(--bike-w)); }
-  20%  { left: calc(23% - var(--bike-w) / 2); }
-  48%  { left: calc(50% - var(--bike-w) / 2); }
-  80%  { left: calc(77% - var(--bike-w) / 2); animation-timing-function: ease-out; }
-  100% { left: calc(97% - var(--bike-w)); }
-}
-@keyframes bike-rumble { to { transform: translateY(-1px); } }
-/* Reduce motion: the bike is simply parked at the end of the ride, nothing moves */
-@media (prefers-reduced-motion: reduce) {
-  .ride-scene *, .ride-scene *::after { animation: none !important; }
 }
 
 .seg {
@@ -638,9 +498,6 @@ a:hover { color: var(--text); }
 
   /* Page structure */
   .app-header { padding: var(--space-3) var(--space-2) 0; }
-  .ride-scene { height: 144px; --bike-w: 136px; }
-  .ride-scene .sun { width: 22px; height: 22px; top: 12px; }
-  .ride-scene .cloud { scale: .55; transform-origin: left top; }   /* smaller clouds on narrow screens */
   main { padding: var(--space-3) var(--space-2) var(--space-5); gap: var(--space-3); }
   .departure-field { max-width: none; }
 
